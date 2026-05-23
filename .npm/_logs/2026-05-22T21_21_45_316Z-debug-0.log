@@ -1,0 +1,84 @@
+0 verbose cli /usr/bin/node /usr/bin/npm
+1 info using npm@10.8.2
+2 info using node@v20.20.2
+3 silly config load:file:/usr/lib/node_modules/npm/npmrc
+4 silly config load:file:/home/ec2-user/cms-voice-trainer/.npmrc
+5 silly config load:file:/home/ec2-user/.npmrc
+6 silly config load:file:/usr/etc/npmrc
+7 verbose title npm install
+8 verbose argv "install"
+9 verbose logfile logs-max:10 dir:/home/ec2-user/.npm/_logs/2026-05-22T21_21_45_316Z-
+10 verbose logfile /home/ec2-user/.npm/_logs/2026-05-22T21_21_45_316Z-debug-0.log
+11 silly packumentCache heap:493355008 maxSize:123338752 maxEntrySize:61669376
+12 silly logfile done cleaning log files
+13 verbose shrinkwrap failed to load node_modules/.package-lock.json out of date, updated: node_modules
+14 verbose shrinkwrap failed to load node_modules/.package-lock.json out of date, updated: node_modules
+15 silly idealTree buildDeps
+16 silly fetch manifest ws@^8.18.0
+17 silly packumentCache full:https://registry.npmjs.org/ws cache-miss
+18 http fetch GET 200 https://registry.npmjs.org/ws 150ms (cache miss)
+19 silly packumentCache full:https://registry.npmjs.org/ws set size:undefined disposed:false
+20 silly fetch manifest bufferutil@^4.0.1
+21 silly packumentCache full:https://registry.npmjs.org/bufferutil cache-miss
+22 http fetch GET 200 https://registry.npmjs.org/bufferutil 26ms (cache miss)
+23 silly packumentCache full:https://registry.npmjs.org/bufferutil set size:undefined disposed:false
+24 silly fetch manifest utf-8-validate@>=5.0.2
+25 silly packumentCache full:https://registry.npmjs.org/utf-8-validate cache-miss
+26 http fetch GET 200 https://registry.npmjs.org/utf-8-validate 24ms (cache miss)
+27 silly packumentCache full:https://registry.npmjs.org/utf-8-validate set size:undefined disposed:false
+28 silly placeDep ROOT ws@8.21.0 OK for: cms-voice-trainer@3.0.0 want: ^8.18.0
+29 silly reify mark retired [
+29 silly reify   '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/client-transcribe-streaming'
+29 silly reify ]
+30 silly reify mark retired [
+30 silly reify   '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/middleware-sdk-transcribe-streaming'
+30 silly reify ]
+31 silly reify moves {
+31 silly reify   '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/client-transcribe-streaming': '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/.client-transcribe-streaming-xpQlNdF7',
+31 silly reify   '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/middleware-sdk-transcribe-streaming': '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/.middleware-sdk-transcribe-streaming-29m7CHJ7'
+31 silly reify }
+32 verbose stack Error: EACCES: permission denied, rename '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/client-transcribe-streaming' -> '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/.client-transcribe-streaming-xpQlNdF7'
+32 verbose stack     at async Object.rename (node:internal/fs/promises:780:10)
+32 verbose stack     at async moveFile (/usr/lib/node_modules/npm/node_modules/@npmcli/fs/lib/move-file.js:30:5)
+32 verbose stack     at async Promise.allSettled (index 0)
+32 verbose stack     at async [reifyPackages] (/usr/lib/node_modules/npm/node_modules/@npmcli/arborist/lib/arborist/reify.js:325:11)
+32 verbose stack     at async Arborist.reify (/usr/lib/node_modules/npm/node_modules/@npmcli/arborist/lib/arborist/reify.js:142:5)
+32 verbose stack     at async Install.exec (/usr/lib/node_modules/npm/lib/commands/install.js:150:5)
+32 verbose stack     at async Npm.exec (/usr/lib/node_modules/npm/lib/npm.js:207:9)
+32 verbose stack     at async module.exports (/usr/lib/node_modules/npm/lib/cli/entry.js:74:5)
+33 error code EACCES
+34 error syscall rename
+35 error path /home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/client-transcribe-streaming
+36 error dest /home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/.client-transcribe-streaming-xpQlNdF7
+37 error errno -13
+38 error Error: EACCES: permission denied, rename '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/client-transcribe-streaming' -> '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/.client-transcribe-streaming-xpQlNdF7'
+38 error     at async Object.rename (node:internal/fs/promises:780:10)
+38 error     at async moveFile (/usr/lib/node_modules/npm/node_modules/@npmcli/fs/lib/move-file.js:30:5)
+38 error     at async Promise.allSettled (index 0)
+38 error     at async [reifyPackages] (/usr/lib/node_modules/npm/node_modules/@npmcli/arborist/lib/arborist/reify.js:325:11)
+38 error     at async Arborist.reify (/usr/lib/node_modules/npm/node_modules/@npmcli/arborist/lib/arborist/reify.js:142:5)
+38 error     at async Install.exec (/usr/lib/node_modules/npm/lib/commands/install.js:150:5)
+38 error     at async Npm.exec (/usr/lib/node_modules/npm/lib/npm.js:207:9)
+38 error     at async module.exports (/usr/lib/node_modules/npm/lib/cli/entry.js:74:5) {
+38 error   errno: -13,
+38 error   code: 'EACCES',
+38 error   syscall: 'rename',
+38 error   path: '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/client-transcribe-streaming',
+38 error   dest: '/home/ec2-user/cms-voice-trainer/node_modules/@aws-sdk/.client-transcribe-streaming-xpQlNdF7'
+38 error }
+39 error
+39 error The operation was rejected by your operating system.
+39 error It is likely you do not have the permissions to access this file as the current user
+39 error
+39 error If you believe this might be a permissions issue, please double-check the
+39 error permissions of the file and its containing directories, or try running
+39 error the command again as root/Administrator.
+40 silly unfinished npm timer reify 1779484906051
+41 silly unfinished npm timer reify:retireShallow 1779484906697
+42 verbose cwd /home/ec2-user/cms-voice-trainer
+43 verbose os Linux 6.1.170-213.321.amzn2023.x86_64
+44 verbose node v20.20.2
+45 verbose npm  v10.8.2
+46 verbose exit -13
+47 verbose code -13
+48 error A complete log of this run can be found in: /home/ec2-user/.npm/_logs/2026-05-22T21_21_45_316Z-debug-0.log

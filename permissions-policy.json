@@ -1,0 +1,56 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "BedrockInvokeModel",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream",
+        "bedrock:Converse",
+        "bedrock:ConverseStream"
+      ],
+      "Resource": [
+        "arn:aws:bedrock:eu-west-2::foundation-model/amazon.nova-pro-v1:0",
+        "arn:aws:bedrock:eu-west-2::foundation-model/amazon.nova-lite-v1:0",
+        "arn:aws:bedrock:eu-west-2::foundation-model/amazon.nova-micro-v1:0",
+        "arn:aws:bedrock:eu-west-2::foundation-model/meta.llama3-1-70b-instruct-v1:0",
+        "arn:aws:bedrock:eu-west-2::foundation-model/meta.llama3-1-8b-instruct-v1:0",
+        "arn:aws:bedrock:eu-west-2::foundation-model/mistral.mistral-large-2402-v1:0",
+        "arn:aws:bedrock:eu-west-2::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0",
+        "arn:aws:bedrock:eu-west-2::foundation-model/anthropic.claude-3-5-sonnet-20241022-v2:0",
+        "arn:aws:bedrock:eu-west-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+      ]
+    },
+    {
+      "Sid": "BedrockListModels",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:ListFoundationModels",
+        "bedrock:GetFoundationModel"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "TranscribeStreaming",
+      "Effect": "Allow",
+      "Action": [
+        "transcribe:StartStreamTranscription",
+        "transcribe:StartStreamTranscriptionWebSocket"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "TranscribeVocabulary",
+      "Effect": "Allow",
+      "Action": [
+        "transcribe:GetVocabulary",
+        "transcribe:ListVocabularies",
+        "transcribe:CreateVocabulary",
+        "transcribe:UpdateVocabulary",
+        "transcribe:DeleteVocabulary"
+      ],
+      "Resource": "arn:aws:transcribe:eu-west-2:*:vocabulary/cms-*"
+    }
+  ]
+}
