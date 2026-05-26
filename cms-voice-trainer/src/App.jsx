@@ -371,8 +371,13 @@ export default function CMSVoiceTraining() {
   const [currentUserText, setCurrentUserText] = useState("");
   const [currentAssistantText, setCurrentAssistantText] = useState("");
   const [recentText, setRecentText] = useState("");
+  const [showTranscript, setShowTranscript] = useState(false);
+  const [callDuration, setCallDuration] = useState(0);
+  const [suggestedNav, setSuggestedNav] = useState(null); // {screen, guidance} — shown instead of auto-switching
   const chatEndRef = useRef(null);
   const classifyTimerRef = useRef(null);
+  const lastNavTimeRef = useRef(0);
+  const callTimerRef = useRef(null);
 
   const voice = useNovaSonic();
 
@@ -395,23 +400,32 @@ export default function CMSVoiceTraining() {
     };
   },[]);
 
-  // ── Keyword-based auto-navigation (runs continuously) ──
+  // ── Keyword-based navigation (debounced, no rapid flipping) ──
   useEffect(()=>{
     if (phase!=="training" || !recentText) return;
     const result = analyzeContext(recentText);
-    if (result && result.screen !== currentScreen) {
-      setCurrentScreen(result.screen);
-      setHighlightFields(result.fields || []);
-      setGuidance(result.guidance);
-      setAutoNavigated(true);
-      setTimeout(()=>setAutoNavigated(false), 3000);
-    } else if (result) {
+    if (!result) return;
+
+    // Always update highlights on the CURRENT screen (no navigation)
+    if (result.screen === currentScreen) {
       setHighlightFields(result.fields || []);
       if (result.guidance) setGuidance(result.guidance);
+      return;
     }
-  }, [recentText, phase]);
 
-  // ── AI classifier (fires at turn boundaries, debounced) ──
+    // For navigation to a DIFFERENT screen: require 2+ keyword matches and 10s cooldown
+    const lower = recentText.toLowerCase();
+    const matchCount = result.keywords ? result.keywords.filter(k => lower.includes(k)).length : 0;
+    const now = Date.now();
+    const cooldownMs = 10000; // 10 seconds between screen switches
+
+    if (matchCount >= 2 && (now - lastNavTimeRef.current) > cooldownMs) {
+      // Strong match + cooldown passed → show suggestion, don't force
+      setSuggestedNav({ screen: result.screen, guidance: result.guidance, fields: result.fields });
+    }
+  }, [recentText, phase, currentScreen]);
+
+  // ── AI classifier (debounced, shows suggestion) ──
   useEffect(()=>{
     if (phase!=="training" || !scenario || transcripts.length < 2) return;
     if (classifyTimerRef.current) clearTimeout(classifyTimerRef.current);
@@ -424,13 +438,15 @@ export default function CMSVoiceTraining() {
         });
         if (res.ok) {
           const data = await res.json();
-          if (data.screen) { setCurrentScreen(data.screen); setAutoNavigated(true); setTimeout(()=>setAutoNavigated(false),3000); }
-          if (data.highlight) setHighlightFields(data.highlight);
           if (data.guidance) setGuidance(data.guidance);
+          if (data.highlight) setHighlightFields(data.highlight);
+          if (data.screen && data.screen !== currentScreen) {
+            setSuggestedNav({ screen: data.screen, guidance: data.guidance, fields: data.highlight || [] });
+          }
           if (data.step !== undefined && data.step !== currentStep) setCurrentStep(data.step);
         }
       } catch {}
-    }, 2000); // 2s debounce after turn end
+    }, 3000);
     return ()=>clearTimeout(classifyTimerRef.current);
   }, [transcripts.length, phase]);
 
@@ -442,12 +458,26 @@ CASE: ${JSON.stringify(sc.caseData)}
 RULES: Stay in character. Short sentences (1-3). Tone: ${sc.caller.tone}. Start by introducing yourself and why you're calling. Never prefix with your name. No brackets or metadata.`;
 
   const beginTraining = async ()=>{
-    setPhase("training"); setTranscripts([]); setCurrentUserText(""); setCurrentAssistantText(""); setRecentText("");
+    setPhase("training"); setTranscripts([]); setCurrentUserText(""); setCurrentAssistantText(""); setRecentText(""); setCallDuration(0); setSuggestedNav(null); setShowTranscript(false);
     const s = scenario;
     setCurrentScreen(s.steps[0].screen); setHighlightFields(s.steps[0].fields||[]); setGuidance(s.steps[0].hint);
+    callTimerRef.current = setInterval(()=>setCallDuration(d=>d+1), 1000);
     await voice.connect(buildSystemPrompt(s), s.caller.voiceKey);
   };
-  const endTraining = async ()=>{ await voice.disconnect(); setPhase("review"); };
+  const endTraining = async ()=>{ clearInterval(callTimerRef.current); await voice.disconnect(); setPhase("review"); };
+
+  const acceptSuggestedNav = ()=>{
+    if (!suggestedNav) return;
+    setCurrentScreen(suggestedNav.screen);
+    setHighlightFields(suggestedNav.fields || []);
+    if (suggestedNav.guidance) setGuidance(suggestedNav.guidance);
+    setAutoNavigated(true); setTimeout(()=>setAutoNavigated(false), 2000);
+    lastNavTimeRef.current = Date.now();
+    setSuggestedNav(null);
+  };
+  const dismissSuggestedNav = ()=> setSuggestedNav(null);
+
+  const formatTime = (s)=> `${Math.floor(s/60).toString().padStart(2,'0')}:${(s%60).toString().padStart(2,'0')}`;
 
   const navigateScreen = (screenId)=>{ setCurrentScreen(screenId); setAutoNavigated(false);
     const step = scenario?.steps.find(s=>s.screen===screenId);
@@ -522,44 +552,123 @@ RULES: Stay in character. Short sentences (1-3). Tone: ${sc.caller.tone}. Start 
     </div>
   );
 
-  // ── Training (split view) ──
+  // ── Training (voice call view) ──
   return (
     <div style={rootStyle}><style>{cssVars}</style>
       <div style={{ display:"flex", height:"100%", minHeight:600 }}>
-        {/* Left: call */}
+        {/* Left: voice call panel */}
         <div style={{ flex:"1 1 50%", display:"flex", flexDirection:"column", borderRight:"1px solid rgba(255,255,255,0.08)" }}>
-          <div style={{ padding:"8px 16px", borderBottom:"1px solid rgba(255,255,255,0.08)", display:"flex", gap:4, flexWrap:"wrap" }}>
-            {scenario.steps.map((s,i)=>(
-              <button key={i} onClick={()=>{ setCurrentStep(i); navigateScreen(s.screen); }} style={{ padding:"3px 10px", borderRadius:12, fontSize:11, fontWeight:i===currentStep?700:400, background:i<currentStep?"rgba(42,157,92,0.15)":i===currentStep?"rgba(77,163,255,0.1)":"rgba(255,255,255,0.04)", color:i<currentStep?"#2a9d5c":i===currentStep?"#4da3ff":"#5e6d7a", border:"none", cursor:"pointer", fontFamily:"inherit", whiteSpace:"nowrap" }}>{i+1}. {s.label}</button>
-            ))}
-          </div>
-          <div style={{ padding:"8px 16px", background:"rgba(77,163,255,0.05)", borderBottom:"1px solid rgba(255,255,255,0.05)" }}>
-            <div style={{ fontSize:11, color:"#4da3ff" }}><strong>HINT:</strong> {scenario.steps[currentStep]?.hint}</div>
-          </div>
-          <div style={{ flex:1, overflow:"auto", padding:16, display:"flex", flexDirection:"column", gap:10 }}>
-            {transcripts.map((t,i)=>(
-              <div key={i} style={{ display:"flex", justifyContent:t.role==="caseworker"?"flex-end":"flex-start" }}>
-                <div style={{ maxWidth:"80%", padding:"10px 14px", borderRadius:12, fontSize:13, lineHeight:1.6, background:t.role==="caseworker"?"rgba(77,163,255,0.1)":"rgba(255,255,255,0.04)", color:t.role==="caseworker"?"#4da3ff":"#e8ecf0", borderBottomRightRadius:t.role==="caseworker"?2:12, borderBottomLeftRadius:t.role==="caseworker"?12:2 }}>
-                  <div style={{ fontSize:10, color:"#5e6d7a", marginBottom:3 }}>{t.role==="caseworker"?"You":scenario.caller.name}</div>
-                  {t.text}
+
+          {/* Caller card */}
+          <div style={{ padding:"24px 20px 16px", textAlign:"center", borderBottom:"1px solid rgba(255,255,255,0.05)" }}>
+            <div style={{ width:64, height:64, borderRadius:"50%", background: voice.speaking ? "rgba(77,163,255,0.15)" : "rgba(255,255,255,0.06)", margin:"0 auto 12px", display:"flex", alignItems:"center", justifyContent:"center", border: voice.speaking ? "2px solid rgba(77,163,255,0.4)" : "2px solid rgba(255,255,255,0.08)", transition:"all 0.5s", boxShadow: voice.speaking ? "0 0 30px rgba(77,163,255,0.2)" : "none" }}>
+              <span style={{ fontSize:26 }}>{scenario.icon}</span>
+            </div>
+            <div style={{ fontSize:18, fontWeight:600, color:"#e8ecf0", marginBottom:2 }}>{scenario.caller.name}</div>
+            <div style={{ fontSize:12, color:"#5e6d7a", marginBottom:8 }}>{scenario.title} • <span style={{ ...toneColor(scenario.caller.tone), padding:"1px 6px", borderRadius:8, fontSize:11 }}>{scenario.caller.tone}</span></div>
+
+            {/* Call status + timer */}
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+              <div style={{ width:8, height:8, borderRadius:"50%", background: voice.connected ? "#2a9d5c" : "#5e6d7a", boxShadow: voice.connected ? "0 0 8px #2a9d5c" : "none", animation: voice.connected ? "pulse 2s ease infinite" : "none" }} />
+              <span style={{ fontSize:13, color: voice.connected ? "#2a9d5c" : "#5e6d7a", fontVariantNumeric:"tabular-nums" }}>
+                {voice.connected ? formatTime(callDuration) : "Connecting..."}
+              </span>
+            </div>
+
+            {/* Voice activity indicators */}
+            {voice.connected && (
+              <div style={{ marginTop:16, display:"flex", alignItems:"center", justifyContent:"center", gap:16 }}>
+                <div style={{ textAlign:"center" }}>
+                  <div style={{ display:"flex", gap:2, justifyContent:"center", height:24, alignItems:"center" }}>
+                    {[0,1,2,3,4].map(i=><div key={i} style={{ width:3, borderRadius:1.5, background: voice.speaking ? "#4da3ff" : "rgba(255,255,255,0.1)", height: voice.speaking ? 6+Math.random()*16 : 4, transition:"height 0.1s" }} />)}
+                  </div>
+                  <div style={{ fontSize:10, color: voice.speaking ? "#4da3ff" : "#5e6d7a", marginTop:4 }}>{voice.speaking ? "Caller speaking" : "Caller silent"}</div>
+                </div>
+                <div style={{ width:1, height:24, background:"rgba(255,255,255,0.08)" }} />
+                <div style={{ textAlign:"center" }}>
+                  <div style={{ display:"flex", gap:2, justifyContent:"center", height:24, alignItems:"center" }}>
+                    {[0,1,2,3,4].map(i=><div key={i} style={{ width:3, borderRadius:1.5, background: !voice.muted ? "#2a9d5c" : "rgba(255,255,255,0.1)", height: !voice.muted ? 4+Math.random()*14 : 4, transition:"height 0.1s" }} />)}
+                  </div>
+                  <div style={{ fontSize:10, color: !voice.muted ? "#2a9d5c" : "#dc6060", marginTop:4 }}>{voice.muted ? "Mic muted" : "Your mic"}</div>
                 </div>
               </div>
-            ))}
-            {currentAssistantText&&(<div style={{ display:"flex" }}><div style={{ maxWidth:"80%", padding:"10px 14px", borderRadius:12, fontSize:13, lineHeight:1.6, background:"rgba(255,255,255,0.04)", color:"#e8ecf0", opacity:.7, borderBottomLeftRadius:2 }}><div style={{ fontSize:10, color:"#2a9d5c", marginBottom:3, display:"flex", alignItems:"center", gap:4 }}><span style={{ width:6, height:6, borderRadius:"50%", background:"#2a9d5c", animation:"pulse 1s ease infinite" }} />{scenario.caller.name} speaking...</div>{currentAssistantText}</div></div>)}
-            {currentUserText&&(<div style={{ display:"flex", justifyContent:"flex-end" }}><div style={{ maxWidth:"80%", padding:"10px 14px", borderRadius:12, fontSize:13, background:"rgba(77,163,255,0.1)", color:"#4da3ff", opacity:.7, borderBottomRightRadius:2 }}><div style={{ fontSize:10, marginBottom:3 }}>You</div>{currentUserText}</div></div>)}
-            <div ref={chatEndRef} />
+            )}
           </div>
-          <div style={{ padding:"12px 16px", borderTop:"1px solid rgba(255,255,255,0.08)", display:"flex", gap:10, alignItems:"center" }}>
-            <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-              <div style={{ width:8, height:8, borderRadius:"50%", background:voice.connected?"#2a9d5c":"#5e6d7a", boxShadow:voice.connected?"0 0 8px #2a9d5c":"none" }} />
-              <span style={{ fontSize:11, color:voice.connected?"#2a9d5c":"#5e6d7a" }}>{voice.connected?"Live":"Off"}</span>
+
+          {/* Step progress bar */}
+          <div style={{ padding:"8px 16px", borderBottom:"1px solid rgba(255,255,255,0.05)", display:"flex", gap:4, alignItems:"center" }}>
+            {scenario.steps.map((s,i)=>(
+              <div key={i} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:2, cursor:"pointer" }} onClick={()=>{ setCurrentStep(i); navigateScreen(s.screen); }}>
+                <div style={{ width:"100%", height:4, borderRadius:2, background: i<currentStep ? "#2a9d5c" : i===currentStep ? "#4da3ff" : "rgba(255,255,255,0.06)", transition:"all 0.3s" }} />
+                <span style={{ fontSize:9, color: i===currentStep ? "#4da3ff" : "#5e6d7a", whiteSpace:"nowrap" }}>{i+1}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Prominent hint card */}
+          <div style={{ margin:"12px 16px", padding:"16px 18px", background:"rgba(77,163,255,0.06)", border:"1px solid rgba(77,163,255,0.15)", borderRadius:12 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
+              <div style={{ width:28, height:28, borderRadius:"50%", background:"rgba(77,163,255,0.12)", color:"#4da3ff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:700 }}>{currentStep+1}</div>
+              <span style={{ fontSize:14, fontWeight:600, color:"#e8ecf0" }}>{scenario.steps[currentStep]?.label}</span>
             </div>
-            <button onClick={voice.toggleMute} disabled={!voice.connected} style={{ width:44, height:44, borderRadius:"50%", border:"none", cursor:voice.connected?"pointer":"default", background:voice.muted?"rgba(220,60,60,0.15)":"#2a9d5c", display:"flex", alignItems:"center", justifyContent:"center", boxShadow:!voice.muted?"0 0 16px rgba(42,157,92,0.4)":"none", opacity:voice.connected?1:.3 }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={voice.muted?"#dc3c3c":"#fff"} strokeWidth="2" strokeLinecap="round"><rect x="9" y="1" width="6" height="14" rx="3"/><path d="M5 10a7 7 0 0014 0"/><line x1="12" y1="21" x2="12" y2="17"/>{voice.muted&&<line x1="2" y1="2" x2="22" y2="22" strokeWidth="2.5"/>}</svg>
+            <div style={{ fontSize:13, color:"#9ba8b5", lineHeight:1.7 }}>{guidance || scenario.steps[currentStep]?.hint}</div>
+          </div>
+
+          {/* Navigation suggestion (replaces auto-switching) */}
+          {suggestedNav && (
+            <div style={{ margin:"0 16px 12px", padding:"12px 16px", background:"rgba(42,157,92,0.06)", border:"1px solid rgba(42,157,92,0.2)", borderRadius:10, animation:"slideDown 0.3s ease" }}>
+              <div style={{ fontSize:11, color:"#2a9d5c", fontWeight:600, marginBottom:6, display:"flex", alignItems:"center", gap:6 }}>
+                <i className="ti ti-arrow-right" style={{ fontSize:14 }} aria-hidden="true" />
+                Navigate to: {SIEBEL_TABS.find(t=>t.id===suggestedNav.screen)?.label}
+              </div>
+              <div style={{ fontSize:12, color:"#9ba8b5", marginBottom:10 }}>{suggestedNav.guidance}</div>
+              <div style={{ display:"flex", gap:8 }}>
+                <button onClick={acceptSuggestedNav} style={{ padding:"6px 16px", background:"#2a9d5c", border:"none", borderRadius:6, color:"#fff", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>Go there</button>
+                <button onClick={dismissSuggestedNav} style={{ padding:"6px 12px", background:"none", border:"1px solid rgba(255,255,255,0.1)", borderRadius:6, color:"#5e6d7a", fontSize:12, cursor:"pointer", fontFamily:"inherit" }}>Dismiss</button>
+              </div>
+            </div>
+          )}
+
+          {/* Spacer */}
+          <div style={{ flex:1 }} />
+
+          {/* Collapsible transcript */}
+          <div style={{ borderTop:"1px solid rgba(255,255,255,0.05)" }}>
+            <button onClick={()=>setShowTranscript(!showTranscript)} style={{ width:"100%", padding:"8px 16px", background:"none", border:"none", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"space-between", fontFamily:"inherit" }}>
+              <span style={{ fontSize:12, color:"#5e6d7a" }}>Transcript ({transcripts.length} messages)</span>
+              <span style={{ fontSize:10, color:"#5e6d7a" }}>{showTranscript ? "▼ Hide" : "▶ Show"}</span>
             </button>
-            <span style={{ fontSize:12, color:voice.muted?"#dc6060":"#2a9d5c", flex:1 }}>{voice.muted?"Muted":"Speak naturally"}</span>
-            {voice.speaking&&<div style={{ display:"flex", gap:2 }}>{[0,1,2,3,4].map(i=><div key={i} style={{ width:3, height:4+Math.random()*12, borderRadius:1.5, background:"#4da3ff", animation:`pulse ${.5+i*.1}s ease infinite` }} />)}<span style={{ fontSize:11, color:"#4da3ff", marginLeft:4 }}>Speaking</span></div>}
-            <button onClick={endTraining} style={{ padding:"8px 14px", background:"rgba(220,60,60,0.1)", border:"1px solid rgba(220,60,60,0.3)", borderRadius:8, color:"#dc3c3c", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>End</button>
+            {showTranscript && (
+              <div style={{ maxHeight:200, overflow:"auto", padding:"0 16px 8px" }}>
+                {transcripts.map((t,i)=>(
+                  <div key={i} style={{ marginBottom:4, fontSize:12 }}>
+                    <span style={{ fontWeight:600, color: t.role==="caseworker"?"#4da3ff":"#e8ecf0" }}>{t.role==="caseworker"?"You":scenario.caller.name}:</span>
+                    <span style={{ color:"#9ba8b5", marginLeft:4 }}>{t.text}</span>
+                  </div>
+                ))}
+                {(currentAssistantText||currentUserText) && (
+                  <div style={{ fontSize:11, color:"#5e6d7a", fontStyle:"italic", marginTop:4 }}>
+                    {currentAssistantText && `${scenario.caller.name}: ${currentAssistantText}`}
+                    {currentUserText && `You: ${currentUserText}`}
+                  </div>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+            )}
+          </div>
+
+          {/* Call controls */}
+          <div style={{ padding:"16px", borderTop:"1px solid rgba(255,255,255,0.08)", display:"flex", justifyContent:"center", gap:20, alignItems:"center" }}>
+            <button onClick={voice.toggleMute} disabled={!voice.connected} style={{
+              width:56, height:56, borderRadius:"50%", border:"none", cursor:voice.connected?"pointer":"default",
+              background:voice.muted?"rgba(220,60,60,0.15)":"#2a9d5c", display:"flex", alignItems:"center", justifyContent:"center",
+              boxShadow:!voice.muted?"0 0 20px rgba(42,157,92,0.3)":"none", opacity:voice.connected?1:.3, transition:"all 0.2s",
+            }}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={voice.muted?"#dc3c3c":"#fff"} strokeWidth="2" strokeLinecap="round"><rect x="9" y="1" width="6" height="14" rx="3"/><path d="M5 10a7 7 0 0014 0"/><line x1="12" y1="21" x2="12" y2="17"/>{voice.muted&&<line x1="2" y1="2" x2="22" y2="22" strokeWidth="2.5"/>}</svg>
+            </button>
+            <button onClick={endTraining} style={{ width:56, height:56, borderRadius:"50%", background:"#dc3c3c", border:"none", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 0 16px rgba(220,60,60,0.3)" }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" stroke="none"><path d="M3.51 4.47a.85.85 0 011.19 0l3.72 3.72a.85.85 0 010 1.19l-1.56 1.57a11 11 0 006.19 6.19l1.57-1.56a.85.85 0 011.19 0l3.72 3.72a.85.85 0 010 1.19l-2.12 2.12a2 2 0 01-2.39.33A18.5 18.5 0 012 5.86a2 2 0 01.33-2.39l2.12-2.12z" transform="rotate(135 12 12)"/></svg>
+            </button>
           </div>
         </div>
 
@@ -575,7 +684,7 @@ RULES: Stay in character. Short sentences (1-3). Tone: ${sc.caller.tone}. Start 
             <div style={{ width:6, height:6, borderRadius:"50%", background:"#4da3ff" }} />
             <span style={{ fontSize:11, color:"#5e6d7a" }}>View: <strong style={{ color:"#9ba8b5" }}>{SIEBEL_TABS.find(t=>t.id===currentScreen)?.label}</strong></span>
             <span style={{ flex:1 }} />
-            <span style={{ fontSize:10, color:"#5e6d7a" }}>Applet: CMS {currentScreen.replace(/_/g," ")}</span>
+            <span style={{ fontSize:10, color:"#5e6d7a" }}>Step {currentStep+1}/{scenario.steps.length}</span>
           </div>
         </div>
       </div>

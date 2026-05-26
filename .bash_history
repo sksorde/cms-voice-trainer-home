@@ -283,3 +283,61 @@ node -e "const{InvokeModelWithBidirectionalStreamCommand}=require('@aws-sdk/clie
 sudo systemctl restart cms-voice-trainer
 curl -s http://localhost:3000/api/health | python3 -m json.tool
 sudo journalctl -u cms-voice-trainer -f
+ls
+ls -ltr
+ls -latr
+git --version
+sudo yum install git -y
+git config --global user.name "SKS"
+git config --global user.email "sksorde@gmail.com"
+ls
+git init
+git add .
+git commit -m "sks:Initial Commit"
+git branch -M main
+git remote -v
+git remote add origin https://github.com/sksorde/cms-voice-trainer.git
+git push -u origin main
+git pull origin main --allow-unrelated-histories
+git push -u origin main
+git pull
+git pull origin main
+git pull origin main --allow-unrelated-histories --no-rebase
+git push -u origin main
+exit
+ls
+sudo nano /opt/cms-voice-trainer/server.js
+sudo systemctl restart cms-voice-trainer
+sudo journalctl -u cms-voice-trainer -f
+cd cms-voice-trainer-nginx
+sudo bash scripts/setup-ssl-nginx.sh
+cd /opt/cms-voice-trainer
+sudo npm install --include=dev && sudo npx vite build && sudo npm prune --production
+sudo systemctl restart cms-voice-trainer
+ls -ltr
+sudo cp App.jsx /opt/cms-voice-trainer/src/App.jsx
+sudo cp server.js /opt/cms-voice-trainer/server.js
+cd /opt/cms-voice-trainer
+sudo npm install --include=dev && sudo npx vite build && sudo npm prune --production
+sudo systemctl restart cms-voice-trainer
+ls
+cd cms-voice-trainer-nginx
+sudo bash scripts/setup-ssl-nginx.sh
+ls
+cd cms-voice-trainer
+ls
+cd src
+ls
+cd ..
+ls
+cd ..
+sudo systemctl restart cms-voice-trainer
+cd cms-voice-trainer-nginx
+ls
+cd scripts
+ls
+cd ..
+cdll
+cd ..
+cd cms-voice-trainer
+ls
