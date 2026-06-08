@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { SiebelHeader, SiebelTabs, SiebelScreenRender } from "./components/SiebelUI";
 
 // ═══════════════════════════════════════════════════
 // Scenarios
@@ -156,190 +157,6 @@ const SIEBEL_TABS = [
   { id:"notes_screen", label:"Notes", icon:"ti-file" },
 ];
 
-function SiebelToolbar({ caseRef }) {
-  return (
-    <div style={{ background:"#1a2332", padding:"6px 12px", borderBottom:"1px solid #2a3545", display:"flex", alignItems:"center", gap:8 }}>
-      <div style={{ display:"flex", gap:2 }}>
-        {["File","Edit","View","Navigate","Help"].map(m=>(
-          <span key={m} style={{ padding:"2px 8px", fontSize:11, color:"#8899aa", cursor:"default" }}>{m}</span>
-        ))}
-      </div>
-      <div style={{ flex:1 }} />
-      <div style={{ display:"flex", gap:4 }}>
-        {["ti-search","ti-refresh","ti-bookmark","ti-settings"].map(ic=>(
-          <span key={ic} style={{ width:24, height:24, display:"flex", alignItems:"center", justifyContent:"center", borderRadius:4, background:"#1e2b3d", cursor:"default" }}>
-            <i className={`ti ${ic}`} style={{ fontSize:13, color:"#667788" }} aria-hidden="true" />
-          </span>
-        ))}
-      </div>
-      <span style={{ fontSize:11, color:"#4a6a8a", marginLeft:8 }}>Case: {caseRef}</span>
-    </div>
-  );
-}
-
-function SiebelTabs({ activeScreen, onNavigate, highlightTab }) {
-  return (
-    <div style={{ background:"#141d28", padding:"0 12px", display:"flex", gap:0, borderBottom:"2px solid #0d1520" }}>
-      {SIEBEL_TABS.map(tab=>{
-        const active = tab.id === activeScreen;
-        const glow = tab.id === highlightTab && !active;
-        return (
-          <button key={tab.id} onClick={()=>onNavigate(tab.id)} style={{
-            padding:"8px 14px", fontSize:12, border:"none", cursor:"pointer", fontFamily:"inherit",
-            background: active ? "#1e2b3d" : glow ? "rgba(77,163,255,0.08)" : "transparent",
-            color: active ? "#4da3ff" : glow ? "#4da3ff" : "#667788",
-            borderBottom: active ? "2px solid #4da3ff" : glow ? "2px solid rgba(77,163,255,0.4)" : "2px solid transparent",
-            transition:"all 0.3s", display:"flex", alignItems:"center", gap:6,
-            animation: glow ? "tabGlow 1.5s ease infinite" : "none",
-          }}>
-            <i className={`ti ${tab.icon}`} style={{ fontSize:13 }} aria-hidden="true" />
-            {tab.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function HighlightField({ label, value, highlighted, tooltip }) {
-  return (
-    <div style={{ position:"relative", display:"flex", justifyContent:"space-between", padding:"7px 12px",
-      background: highlighted ? "rgba(77,163,255,0.06)" : "transparent",
-      borderLeft: highlighted ? "3px solid #4da3ff" : "3px solid transparent",
-      borderRadius:4, transition:"all 0.4s", animation: highlighted ? "fieldPulse 2s ease infinite" : "none" }}>
-      <span style={{ fontSize:12, color:"#5e6d7a", minWidth:140 }}>{label}</span>
-      <span style={{ fontSize:12, color: highlighted ? "#4da3ff" : "#e8ecf0", fontWeight: highlighted ? 600 : 400, textAlign:"right" }}>{value}</span>
-      {highlighted && tooltip && (
-        <div style={{ position:"absolute", right:-8, top:"50%", transform:"translateY(-50%) translateX(100%)", background:"#4da3ff", color:"#fff", padding:"4px 10px", borderRadius:6, fontSize:11, fontWeight:600, whiteSpace:"nowrap", zIndex:5, boxShadow:"0 2px 8px rgba(77,163,255,0.3)" }}>
-          <div style={{ position:"absolute", left:-4, top:"50%", transform:"translateY(-50%) rotate(45deg)", width:8, height:8, background:"#4da3ff" }} />
-          {tooltip}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SiebelScreen({ screenId, caseData, highlightFields, tooltips }) {
-  const hl = (f) => highlightFields.includes(f);
-  const tip = (f) => hl(f) ? (tooltips[f] || null) : null;
-
-  if (screenId === "case_overview") return (
-    <div>
-      <div style={{ padding:"10px 12px", background:"#141d28", borderBottom:"1px solid #1e2b3d", display:"flex", justifyContent:"space-between" }}>
-        <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Case overview — Contact details</span>
-        <span style={{ fontSize:11, color:"#5e6d7a" }}>Applet: CMS Case Detail</span>
-      </div>
-      <div style={{ padding:"8px 0", display:"flex", flexDirection:"column", gap:1 }}>
-        <HighlightField label="Case reference" value={caseData.ref} highlighted={hl("ref")} tooltip={tip("ref")} />
-        <HighlightField label="Paying parent" value={caseData.payingParent} highlighted={hl("pp")} tooltip={tip("pp")} />
-        <HighlightField label="Receiving parent" value={caseData.receivingParent} highlighted={hl("rp")} tooltip={tip("rp")} />
-        <HighlightField label="NI number" value={caseData.niNumber} highlighted={hl("ni")} tooltip={tip("ni")} />
-        <HighlightField label="Date of birth" value={caseData.dob} highlighted={hl("dob")} tooltip={tip("dob")} />
-        <HighlightField label="Phone" value={caseData.phone} highlighted={hl("phone")} tooltip={tip("phone")} />
-        <HighlightField label="Address" value={caseData.address} highlighted={hl("address")} />
-        <HighlightField label="Children" value={caseData.children?.join(", ")} highlighted={hl("children")} tooltip={tip("children")} />
-        <HighlightField label="Status" value={caseData.status} highlighted={hl("status")} tooltip={tip("status")} />
-        <HighlightField label="Collection method" value={caseData.collectionMethod} highlighted={hl("collection")} />
-        <HighlightField label="Current maintenance" value={caseData.currentMaint} highlighted={hl("maint")} />
-        <HighlightField label="Last action" value={caseData.lastAction} highlighted={hl("last")} tooltip={tip("last")} />
-      </div>
-    </div>
-  );
-  if (screenId === "income_details") return (
-    <div>
-      <div style={{ padding:"10px 12px", background:"#141d28", borderBottom:"1px solid #1e2b3d" }}>
-        <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Income details</span>
-      </div>
-      <div style={{ padding:"8px 0", display:"flex", flexDirection:"column", gap:1 }}>
-        <HighlightField label="Gross annual income" value={caseData.currentIncome} highlighted={hl("income")} tooltip={tip("income")} />
-        <HighlightField label="Income source" value="HMRC — PAYE" highlighted={hl("source")} tooltip={tip("source")} />
-        <HighlightField label="Calculation basis" value={caseData.calcBasis} highlighted={hl("calcBasis")} tooltip={tip("calcBasis")} />
-        <HighlightField label="Tax year" value="2025/26" highlighted={false} />
-        <HighlightField label="Shared care nights" value={caseData.sharedCare} highlighted={hl("sharedCare")} />
-        <HighlightField label="Other children" value={caseData.otherChildren} highlighted={false} />
-        <HighlightField label="Weekly liability" value={caseData.currentMaint} highlighted={hl("weekly")} />
-        <HighlightField label="Payment frequency" value={caseData.payFreq} highlighted={false} />
-      </div>
-    </div>
-  );
-  if (screenId === "income_action") return (
-    <div>
-      <div style={{ padding:"10px 12px", background:"#141d28", borderBottom:"1px solid #1e2b3d" }}>
-        <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Change of income — Action</span>
-      </div>
-      <div style={{ padding:12, display:"flex", flexDirection:"column", gap:10 }}>
-        {[{id:"reason",label:"Reason for change",type:"select",opts:["Job loss","New employment","Pay rise","Pay reduction","UC award"]},
-          {id:"newIncome",label:"New gross annual income",type:"input",ph:"£0.00"},
-          {id:"effDate",label:"Effective date",type:"input",ph:"DD/MM/YYYY"},
-          {id:"evidence",label:"Evidence type",type:"select",opts:["P45","Employer letter","UC award notice","Self-assessment"]},
-        ].map(f=>(
-          <div key={f.id} style={{ padding:"6px 10px", borderRadius:4, borderLeft: hl(f.id)?"3px solid #4da3ff":"3px solid transparent", background: hl(f.id)?"rgba(77,163,255,0.06)":"transparent", animation: hl(f.id)?"fieldPulse 2s ease infinite":"none", transition:"all 0.4s" }}>
-            <div style={{ fontSize:11, color:"#5e6d7a", marginBottom:4 }}>{f.label}</div>
-            {f.type==="select" ? <select style={inputStyle}><option>Select...</option>{f.opts.map(o=><option key={o}>{o}</option>)}</select> : <input style={inputStyle} placeholder={f.ph} />}
-          </div>
-        ))}
-        <div style={{ marginTop:8, padding:"10px 14px", background:"rgba(77,163,255,0.06)", borderRadius:6, border:"1px solid rgba(77,163,255,0.15)", animation: hl("newCalc")?"fieldPulse 2s ease infinite":"none" }}>
-          <div style={{ fontSize:11, color:"#5e6d7a", marginBottom:4 }}>New calculated maintenance</div>
-          <div style={{ fontSize:20, fontWeight:700, color:"#4da3ff" }}>£—/week</div>
-        </div>
-      </div>
-    </div>
-  );
-  if (screenId === "payment_history") return (
-    <div>
-      <div style={{ padding:"10px 12px", background:"#141d28", borderBottom:"1px solid #1e2b3d" }}>
-        <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Payment history</span>
-      </div>
-      <div style={{ padding:"8px 12px" }}>
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:4, marginBottom:6 }}>
-          {["Date","Amount","Status"].map(h=><span key={h} style={{ fontSize:10, color:"#5e6d7a", textTransform:"uppercase", letterSpacing:.5 }}>{h}</span>)}
-        </div>
-        {[{d:"08/04",s:"Missed",m:true},{d:"01/04",s:"Missed",m:true},{d:"25/03",s:"Missed",m:true},{d:"18/03",s:"Missed",m:true},{d:"11/03",s:"Missed",m:true},{d:"04/03",s:"Missed",m:true},{d:"25/02",s:"Received"},{d:"18/02",s:"Received"}].map((r,i)=>(
-          <div key={i} style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:4, padding:"5px 0", borderBottom:"1px solid rgba(255,255,255,0.04)", background: r.m&&hl("missed")?"rgba(220,60,60,0.06)":"transparent", animation: r.m&&hl("missed")?"fieldPulse 2s ease infinite":"none" }}>
-            <span style={{ fontSize:12, color:"#9ba8b5" }}>{r.d}/2026</span>
-            <span style={{ fontSize:12, color:"#9ba8b5" }}>£43.85</span>
-            <span style={{ fontSize:11, color:r.m?"#dc3c3c":"#2a9d5c", fontWeight:600 }}>{r.s}</span>
-          </div>
-        ))}
-        <div style={{ marginTop:10, padding:10, background:"rgba(220,60,60,0.04)", borderRadius:6, border: hl("arrears")?"1px solid rgba(220,60,60,0.3)":"1px solid transparent", animation: hl("arrears")?"fieldPulse 2s ease infinite":"none" }}>
-          <div style={{ fontSize:11, color:"#5e6d7a" }}>Total arrears</div>
-          <div style={{ fontSize:18, fontWeight:700, color:"#dc3c3c" }}>{caseData.arrears || "£0.00"}</div>
-        </div>
-        {hl("enforcement") && (
-          <div style={{ marginTop:10, padding:10, background:"rgba(77,163,255,0.04)", borderRadius:6, border:"1px solid rgba(77,163,255,0.15)" }}>
-            <div style={{ fontSize:11, color:"#4da3ff", marginBottom:4 }}>Enforcement options</div>
-            {["Deduction from earnings order","Regular deduction order","Lump sum deduction order","Liability order","Disqualification from driving"].map(o=>(
-              <div key={o} style={{ fontSize:12, color:"#9ba8b5", padding:"3px 0" }}>• {o}</div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-  // notes_screen
-  return (
-    <div>
-      <div style={{ padding:"10px 12px", background:"#141d28", borderBottom:"1px solid #1e2b3d" }}>
-        <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Case notes & correspondence</span>
-      </div>
-      <div style={{ padding:12, display:"flex", flexDirection:"column", gap:10 }}>
-        <div style={{ border: hl("noteType")||hl("noteText") ? "1px solid rgba(77,163,255,0.3)" : "1px solid #1e2b3d", borderRadius:6, padding:10, animation: hl("noteText")?"fieldPulse 2s ease infinite":"none" }}>
-          <div style={{ fontSize:11, color:"#5e6d7a", marginBottom:6 }}>New note</div>
-          <select style={{ ...inputStyle, marginBottom:6 }}><option>Note type...</option><option>Phone call — inbound</option><option>Complaint logged</option><option>Action taken</option></select>
-          <textarea style={{ ...inputStyle, minHeight:70, resize:"vertical" }} placeholder="Enter case note..." />
-        </div>
-        <div style={{ fontSize:11, color:"#5e6d7a" }}>Previous notes</div>
-        {[{date:"14/02/2026",type:"Annual review",text:"Standard review completed."},{date:"03/11/2025",type:"Phone call",text:"RP confirmed bank details."}].map((n,i)=>(
-          <div key={i} style={{ padding:8, background:"rgba(255,255,255,0.02)", borderRadius:4, borderLeft:"3px solid #1e2b3d" }}>
-            <div style={{ display:"flex", justifyContent:"space-between" }}><span style={{ fontSize:11, fontWeight:500, color:"#9ba8b5" }}>{n.type}</span><span style={{ fontSize:10, color:"#5e6d7a" }}>{n.date}</span></div>
-            <div style={{ fontSize:11, color:"#5e6d7a", marginTop:2 }}>{n.text}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // ═══════════════════════════════════════════════════
 // Guidance banner
 // ═══════════════════════════════════════════════════
@@ -373,13 +190,39 @@ export default function CMSVoiceTraining() {
   const [recentText, setRecentText] = useState("");
   const [showTranscript, setShowTranscript] = useState(false);
   const [callDuration, setCallDuration] = useState(0);
-  const [suggestedNav, setSuggestedNav] = useState(null); // {screen, guidance} — shown instead of auto-switching
+  const [suggestedNav, setSuggestedNav] = useState(null);
+  const [stepScores, setStepScores] = useState([]);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [customScenarios, setCustomScenarios] = useState([]);
+  const [editingScenario, setEditingScenario] = useState(null);
+  const emptyScenario = { title:"", desc:"", icon:"📞", caller:{ name:"", tone:"neutral", voiceKey:"male_british", background:"" }, caseData:{ ref:"CMS-NEW", payingParent:"", receivingParent:"", children:[], currentIncome:"", currentMaint:"", status:"Active", lastAction:"", niNumber:"", dob:"", phone:"", address:"", calcBasis:"Gross income", sharedCare:"0", otherChildren:"None", collectionMethod:"Direct Pay", payFreq:"Weekly" }, steps:[{ id:"step1", label:"", screen:"case_overview", hint:"", fields:[] }] };
+  const [form, setForm] = useState(emptyScenario);
   const chatEndRef = useRef(null);
   const classifyTimerRef = useRef(null);
   const lastNavTimeRef = useRef(0);
   const callTimerRef = useRef(null);
 
   const voice = useNovaSonic();
+
+  // Load custom scenarios
+  useEffect(()=>{
+    fetch('/api/scenarios').then(r=>r.json()).then(d=>setCustomScenarios(d.scenarios||[])).catch(()=>{});
+  },[]);
+
+  const allScenarios = [...SCENARIOS, ...customScenarios];
+
+  const saveCustomScenario = async (sc)=>{
+    sc.id = sc.id || 'custom-'+Date.now();
+    sc.custom = true;
+    const res = await fetch('/api/scenarios',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sc)});
+    if(res.ok){ const updated = await fetch('/api/scenarios').then(r=>r.json()); setCustomScenarios(updated.scenarios||[]); }
+    setPhase("select"); setEditingScenario(null);
+  };
+
+  const deleteCustomScenario = async (id)=>{
+    await fetch(`/api/scenarios/${id}`,{method:'DELETE'});
+    setCustomScenarios(prev=>prev.filter(s=>s.id!==id));
+  };
 
   useEffect(()=>{ chatEndRef.current?.scrollIntoView({behavior:"smooth"}); },[transcripts]);
 
@@ -455,16 +298,38 @@ export default function CMSVoiceTraining() {
   const buildSystemPrompt = (sc) => `You are roleplaying as ${sc.caller.name}, calling the UK Child Maintenance Service.
 CALLER: ${sc.caller.name}, tone: ${sc.caller.tone}. ${sc.caller.background}
 CASE: ${JSON.stringify(sc.caseData)}
-RULES: Stay in character. Short sentences (1-3). Tone: ${sc.caller.tone}. Start by introducing yourself and why you're calling. Never prefix with your name. No brackets or metadata.`;
+RULES:
+1. Stay in character as ${sc.caller.name}. Short sentences (1-3).
+2. Tone: ${sc.caller.tone}. Reflect this naturally.
+3. Start by introducing yourself and why you're calling.
+4. PACING: Speak at a natural, measured pace. Pause briefly before responding — as a real caller would need a moment to process what they've heard. Do not rush.
+5. Wait for the caseworker to finish speaking before you respond. Do not interrupt or overlap.
+6. Give the caseworker time to navigate their system. If they say "let me check" or "one moment", wait patiently.
+7. Never prefix your speech with your name. No brackets or metadata in your speech.`;
 
   const beginTraining = async ()=>{
-    setPhase("training"); setTranscripts([]); setCurrentUserText(""); setCurrentAssistantText(""); setRecentText(""); setCallDuration(0); setSuggestedNav(null); setShowTranscript(false);
+    setPhase("training"); setStepScores([]); setTranscripts([]); setCurrentUserText(""); setCurrentAssistantText(""); setRecentText(""); setCallDuration(0); setSuggestedNav(null); setShowTranscript(false);
     const s = scenario;
     setCurrentScreen(s.steps[0].screen); setHighlightFields(s.steps[0].fields||[]); setGuidance(s.steps[0].hint);
     callTimerRef.current = setInterval(()=>setCallDuration(d=>d+1), 1000);
     await voice.connect(buildSystemPrompt(s), s.caller.voiceKey);
   };
-  const endTraining = async ()=>{ clearInterval(callTimerRef.current); await voice.disconnect(); setPhase("review"); };
+  const endTraining = async ()=>{
+    clearInterval(callTimerRef.current);
+    await voice.disconnect();
+    setPhase("review");
+    setReviewLoading(true);
+    setStepScores([]);
+    try {
+      const fullTranscript = transcripts.map(t=>`${t.role==='caseworker'?'Caseworker':scenario.caller.name}: ${t.text}`).join('\n');
+      const res = await fetch('/api/evaluate', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ transcript: fullTranscript, steps: scenario.steps, callerName: scenario.caller.name, scenarioTitle: scenario.title }),
+      });
+      if (res.ok) { const data = await res.json(); setStepScores(data.scores || []); }
+    } catch(e) { console.error('Evaluation failed:', e); }
+    setReviewLoading(false);
+  };
 
   const acceptSuggestedNav = ()=>{
     if (!suggestedNav) return;
@@ -501,7 +366,7 @@ RULES: Stay in character. Short sentences (1-3). Tone: ${sc.caller.tone}. Start 
           </div>
         </div>
         <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-          {SCENARIOS.map(s=>(
+          {allScenarios.map(s=>(
             <button key={s.id} onClick={()=>startScenario(s)} style={cardBtn}>
               <div style={{ display:"flex", alignItems:"flex-start", gap:16 }}>
                 <span style={{ fontSize:28 }}>{s.icon}</span>
@@ -516,15 +381,151 @@ RULES: Stay in character. Short sentences (1-3). Tone: ${sc.caller.tone}. Start 
                 </div>
                 <span style={{ color:"#4da3ff", fontSize:18 }}>→</span>
               </div>
+              {s.custom && (
+                <div style={{ display:"flex", gap:6, marginTop:8, paddingTop:8, borderTop:"1px solid rgba(255,255,255,0.05)" }} onClick={e=>e.stopPropagation()}>
+                  <button onClick={(e)=>{e.stopPropagation(); setEditingScenario({...s}); setForm(JSON.parse(JSON.stringify(s))); setPhase("create");}} style={{ fontSize:11, color:"#4da3ff", background:"none", border:"none", cursor:"pointer", padding:0, fontFamily:"inherit" }}>Edit</button>
+                  <button onClick={(e)=>{e.stopPropagation(); if(confirm("Delete this scenario?")) deleteCustomScenario(s.id);}} style={{ fontSize:11, color:"#dc6060", background:"none", border:"none", cursor:"pointer", padding:0, fontFamily:"inherit" }}>Delete</button>
+                </div>
+              )}
             </button>
           ))}
+          {/* Create new scenario button */}
+          <button onClick={()=>{setEditingScenario(null); setForm({...emptyScenario, steps:[{id:"step1",label:"",screen:"case_overview",hint:"",fields:[]}]}); setPhase("create");}} style={{ ...cardBtn, borderStyle:"dashed", display:"flex", alignItems:"center", justifyContent:"center", gap:10, padding:20 }}>
+            <span style={{ fontSize:24, color:"#4da3ff" }}>+</span>
+            <span style={{ fontSize:14, fontWeight:600, color:"#4da3ff" }}>Create new scenario</span>
+          </button>
         </div>
       </div>
     </div>
   );
 
   // ── Briefing ──
-  if (phase==="briefing") return (
+  // ── Create/Edit Scenario ──
+  if (phase==="create") {
+    // form state is at component level
+    const updateForm = (path, val)=>{
+      setForm(prev=>{
+        const next = JSON.parse(JSON.stringify(prev));
+        const parts = path.split(".");
+        let obj = next;
+        for(let i=0;i<parts.length-1;i++) obj = obj[parts[i]];
+        obj[parts[parts.length-1]] = val;
+        return next;
+      });
+    };
+    const addStep = ()=> updateForm("steps", [...form.steps, { id:"step"+(form.steps.length+1), label:"", screen:"case_overview", hint:"", fields:[] }]);
+    const removeStep = (i)=> updateForm("steps", form.steps.filter((_,j)=>j!==i));
+
+    return (
+      <div style={rootStyle}><style>{cssVars}</style>
+        <div style={{ maxWidth:700, margin:"0 auto", padding:"32px 20px" }}>
+          <button onClick={()=>setPhase("select")} style={backBtn}>← Back to scenarios</button>
+          <h2 style={{ fontSize:22, fontWeight:700, color:"#e8ecf0", marginBottom:20 }}>{editingScenario ? "Edit scenario" : "Create new scenario"}</h2>
+
+          {/* Basic info */}
+          <div style={section}>
+            <div style={secTitle}>Scenario details</div>
+            <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+              <div style={{ display:"flex", gap:10 }}>
+                <div style={{ flex:"0 0 70px" }}>
+                  <label style={formLabel}>Icon</label>
+                  <input value={form.icon} onChange={e=>updateForm("icon",e.target.value)} style={formInput} placeholder="📞" />
+                </div>
+                <div style={{ flex:1 }}>
+                  <label style={formLabel}>Title</label>
+                  <input value={form.title} onChange={e=>updateForm("title",e.target.value)} style={formInput} placeholder="e.g. Shared Care Dispute" />
+                </div>
+              </div>
+              <div>
+                <label style={formLabel}>Description</label>
+                <input value={form.desc} onChange={e=>updateForm("desc",e.target.value)} style={formInput} placeholder="Short description of the scenario" />
+              </div>
+            </div>
+          </div>
+
+          {/* Caller profile */}
+          <div style={section}>
+            <div style={secTitle}>Caller profile</div>
+            <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+              <div style={{ display:"flex", gap:10 }}>
+                <div style={{ flex:1 }}><label style={formLabel}>Name</label><input value={form.caller.name} onChange={e=>updateForm("caller.name",e.target.value)} style={formInput} placeholder="e.g. John Smith" /></div>
+                <div style={{ flex:"0 0 120px" }}>
+                  <label style={formLabel}>Tone</label>
+                  <select value={form.caller.tone} onChange={e=>updateForm("caller.tone",e.target.value)} style={formInput}>
+                    {["neutral","frustrated","angry","nervous","confused","upset","calm","demanding"].map(t=><option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div style={{ flex:"0 0 140px" }}>
+                  <label style={formLabel}>Voice</label>
+                  <select value={form.caller.voiceKey} onChange={e=>updateForm("caller.voiceKey",e.target.value)} style={formInput}>
+                    <option value="male_british">Male (British)</option>
+                    <option value="female_british">Female (British)</option>
+                    <option value="female_young">Female (Young)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label style={formLabel}>Background (AI uses this to stay in character)</label>
+                <textarea value={form.caller.background} onChange={e=>updateForm("caller.background",e.target.value)} style={{ ...formInput, minHeight:80, resize:"vertical" }} placeholder="Describe the caller's situation, motivation, and personality..." />
+              </div>
+            </div>
+          </div>
+
+          {/* Case data */}
+          <div style={section}>
+            <div style={secTitle}>Case data</div>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+              {[["ref","Case reference"],["payingParent","Paying parent"],["receivingParent","Receiving parent"],["currentIncome","Current income"],["currentMaint","Current maintenance"],["status","Status"],["niNumber","NI number"],["dob","Date of birth"],["phone","Phone"],["address","Address"]].map(([key,label])=>(
+                <div key={key}>
+                  <label style={formLabel}>{label}</label>
+                  <input value={form.caseData[key]||""} onChange={e=>updateForm("caseData."+key,e.target.value)} style={formInput} placeholder={label} />
+                </div>
+              ))}
+              <div style={{ gridColumn:"span 2" }}>
+                <label style={formLabel}>Children (comma separated)</label>
+                <input value={(form.caseData.children||[]).join(", ")} onChange={e=>updateForm("caseData.children",e.target.value.split(",").map(c=>c.trim()).filter(Boolean))} style={formInput} placeholder="e.g. Emily (8), Jack (5)" />
+              </div>
+            </div>
+          </div>
+
+          {/* Steps */}
+          <div style={section}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
+              <div style={secTitle}>Procedure steps</div>
+              <button onClick={addStep} style={{ fontSize:12, color:"#4da3ff", background:"none", border:"1px solid rgba(77,163,255,0.3)", borderRadius:6, padding:"4px 12px", cursor:"pointer", fontFamily:"inherit" }}>+ Add step</button>
+            </div>
+            {form.steps.map((step,i)=>(
+              <div key={i} style={{ padding:12, background:"rgba(255,255,255,0.02)", borderRadius:8, marginBottom:8, border:"1px solid rgba(255,255,255,0.05)" }}>
+                <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
+                  <div style={{ width:22, height:22, borderRadius:"50%", background:"rgba(77,163,255,0.1)", color:"#4da3ff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700 }}>{i+1}</div>
+                  <input value={step.label} onChange={e=>{const s=[...form.steps];s[i]={...s[i],label:e.target.value,id:"step"+(i+1)};updateForm("steps",s);}} style={{ ...formInput, flex:1, marginBottom:0 }} placeholder="Step label (e.g. Verify identity)" />
+                  <select value={step.screen} onChange={e=>{const s=[...form.steps];s[i]={...s[i],screen:e.target.value};updateForm("steps",s);}} style={{ ...formInput, width:140, marginBottom:0 }}>
+                    <option value="case_overview">Case Overview</option>
+                    <option value="income_details">Income Details</option>
+                    <option value="income_action">COI Action</option>
+                    <option value="payment_history">Payments</option>
+                    <option value="notes_screen">Notes</option>
+                  </select>
+                  {form.steps.length>1 && <button onClick={()=>removeStep(i)} style={{ color:"#dc6060", background:"none", border:"none", cursor:"pointer", fontSize:14, padding:4 }}>×</button>}
+                </div>
+                <textarea value={step.hint} onChange={e=>{const s=[...form.steps];s[i]={...s[i],hint:e.target.value};updateForm("steps",s);}} style={{ ...formInput, minHeight:50, resize:"vertical", fontSize:12 }} placeholder="Hint / guidance for the caseworker during this step" />
+              </div>
+            ))}
+          </div>
+
+          {/* Save */}
+          <div style={{ display:"flex", gap:10 }}>
+            <button onClick={()=>saveCustomScenario(form)} disabled={!form.title||!form.caller.name||!form.steps[0]?.label} style={{ ...primaryBtn, flex:1, opacity:(!form.title||!form.caller.name||!form.steps[0]?.label)?0.4:1 }}>
+              {editingScenario ? "Save changes" : "Create scenario"}
+            </button>
+            <button onClick={()=>setPhase("select")} style={{ flex:"0 0 120px", padding:"14px 0", background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, color:"#9ba8b5", fontSize:14, cursor:"pointer", fontFamily:"inherit" }}>Cancel</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+    if (phase==="briefing") return (
     <div style={rootStyle}><style>{cssVars}</style>
       <div style={{ maxWidth:640, margin:"0 auto", padding:"32px 20px" }}>
         <button onClick={()=>setPhase("select")} style={backBtn}>← Back</button>
@@ -540,17 +541,80 @@ RULES: Stay in character. Short sentences (1-3). Tone: ${sc.caller.tone}. Start 
   // ── Review ──
   if (phase==="review") return (
     <div style={rootStyle}><style>{cssVars}</style>
-      <div style={{ maxWidth:640, margin:"0 auto", padding:"32px 20px" }}>
-        <h2 style={{ fontSize:22, fontWeight:700, color:"#e8ecf0", marginBottom:4 }}>Review</h2>
-        <p style={{ fontSize:13, color:"#5e6d7a", marginBottom:20 }}>{scenario.title} — {scenario.caller.name}</p>
-        <div style={section}><div style={secTitle}>Transcript</div>{transcripts.map((t,i)=>(<div key={i} style={{ marginBottom:6 }}><span style={{ fontSize:11, fontWeight:600, color: t.role==='caseworker'?"#4da3ff":"#e8ecf0" }}>{t.role==='caseworker'?'You':scenario.caller.name}:</span><span style={{ fontSize:12, color:"#9ba8b5", marginLeft:6 }}>{t.text}</span></div>))}{!transcripts.length&&<div style={{ fontSize:12, color:"#5e6d7a", fontStyle:"italic" }}>No transcript</div>}</div>
-        <div style={{ display:"flex", gap:10 }}>
-          <button onClick={()=>startScenario(scenario)} style={{ ...primaryBtn, flex:1 }}>Retry</button>
+      <div style={{ maxWidth:700, margin:"0 auto", padding:"32px 20px" }}>
+        <h2 style={{ fontSize:22, fontWeight:700, color:"#e8ecf0", marginBottom:4 }}>Training review</h2>
+        <p style={{ fontSize:13, color:"#5e6d7a", marginBottom:6 }}>{scenario.title} — {scenario.caller.name} — {formatTime(callDuration)}</p>
+
+        {/* Overall score */}
+        {stepScores.length > 0 && (
+          <div style={{ display:"flex", gap:12, marginBottom:16 }}>
+            <div style={{ padding:"16px 20px", background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:12, flex:1, textAlign:"center" }}>
+              <div style={{ fontSize:28, fontWeight:700, color: avgScore(stepScores) >= 4 ? "#2a9d5c" : avgScore(stepScores) >= 3 ? "#dca040" : "#dc3c3c" }}>{avgScore(stepScores).toFixed(1)}/5</div>
+              <div style={{ fontSize:12, color:"#5e6d7a", marginTop:4 }}>Overall score</div>
+            </div>
+            <div style={{ padding:"16px 20px", background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:12, flex:1, textAlign:"center" }}>
+              <div style={{ fontSize:28, fontWeight:700, color:"#e8ecf0" }}>{stepScores.filter(s=>s.status==="completed").length}/{scenario.steps.length}</div>
+              <div style={{ fontSize:12, color:"#5e6d7a", marginTop:4 }}>Steps completed</div>
+            </div>
+          </div>
+        )}
+
+        {/* Step-by-step review */}
+        <div style={{ fontSize:11, textTransform:"uppercase", letterSpacing:1, color:"#4da3ff", marginBottom:8 }}>Step-by-step assessment</div>
+        {reviewLoading && <div style={{ padding:20, textAlign:"center", color:"#5e6d7a" }}>Evaluating your performance...</div>}
+        {stepScores.map((s,i)=>(
+          <div key={i} style={{ background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:14, marginBottom:8 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:6 }}>
+              <div style={{ width:28, height:28, borderRadius:"50%", background: s.status==="completed"?"rgba(42,157,92,0.15)":s.status==="partial"?"rgba(220,160,60,0.15)":"rgba(220,60,60,0.1)", color: s.status==="completed"?"#2a9d5c":s.status==="partial"?"#dca040":"#dc3c3c", display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, flexShrink:0 }}>{s.status==="completed"?"\u2713":s.status==="partial"?"~":"\u2717"}</div>
+              <div style={{ flex:1 }}>
+                <div style={{ fontSize:13, fontWeight:600, color:"#e8ecf0" }}>Step {(s.step||i)+1}: {s.label || scenario.steps[s.step||i]?.label}</div>
+              </div>
+              <div style={{ display:"flex", gap:2 }}>
+                {[1,2,3,4,5].map(n=>(
+                  <div key={n} style={{ width:8, height:8, borderRadius:"50%", background: n<=s.score ? (s.score>=4?"#2a9d5c":s.score>=3?"#dca040":"#dc3c3c") : "rgba(255,255,255,0.08)" }} />
+                ))}
+                <span style={{ fontSize:11, color:"#5e6d7a", marginLeft:4 }}>{s.score}/5</span>
+              </div>
+            </div>
+            <div style={{ fontSize:12, color:"#9ba8b5", lineHeight:1.6, marginLeft:38 }}>{s.feedback}</div>
+          </div>
+        ))}
+        {!reviewLoading && stepScores.length===0 && scenario.steps.map((s,i)=>(
+          <div key={i} style={{ background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:14, marginBottom:8 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+              <div style={{ width:28, height:28, borderRadius:"50%", background:"rgba(255,255,255,0.04)", color:"#5e6d7a", display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700 }}>{i+1}</div>
+              <div style={{ fontSize:13, fontWeight:600, color:"#e8ecf0" }}>{s.label}</div>
+              <span style={{ fontSize:11, color:"#5e6d7a", marginLeft:"auto", fontStyle:"italic" }}>Not assessed</span>
+            </div>
+          </div>
+        ))}
+
+        {/* Collapsible transcript */}
+        <div style={{ marginTop:16, background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, overflow:"hidden" }}>
+          <button onClick={()=>setShowTranscript(!showTranscript)} style={{ width:"100%", padding:"12px 14px", background:"none", border:"none", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"space-between", fontFamily:"inherit" }}>
+            <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Full transcript ({transcripts.length} messages)</span>
+            <span style={{ fontSize:11, color:"#5e6d7a" }}>{showTranscript?"Hide":"Show"}</span>
+          </button>
+          {showTranscript && (
+            <div style={{ padding:"0 14px 14px", maxHeight:300, overflow:"auto" }}>
+              {transcripts.map((t,i)=>(
+                <div key={i} style={{ marginBottom:6, fontSize:12 }}>
+                  <span style={{ fontWeight:600, color:t.role==='caseworker'?"#4da3ff":"#e8ecf0" }}>{t.role==='caseworker'?'You':scenario.caller.name}:</span>
+                  <span style={{ color:"#9ba8b5", marginLeft:6 }}>{t.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div style={{ display:"flex", gap:10, marginTop:16 }}>
+          <button onClick={()=>startScenario(scenario)} style={{ ...primaryBtn, flex:1 }}>Retry this scenario</button>
           <button onClick={()=>setPhase("select")} style={{ flex:1, padding:"14px 0", background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, color:"#9ba8b5", fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>Choose another</button>
         </div>
       </div>
     </div>
   );
+
 
   // ── Training (voice call view) ──
   return (
@@ -673,12 +737,12 @@ RULES: Stay in character. Short sentences (1-3). Tone: ${sc.caller.tone}. Start 
         </div>
 
         {/* Right: Siebel */}
-        <div style={{ flex:"1 1 50%", display:"flex", flexDirection:"column", background:"#0f1620", minWidth:280 }}>
-          <SiebelToolbar caseRef={scenario.caseData.ref} />
+        <div style={{ flex:"1 1 50%", display:"flex", flexDirection:"column", background:"#ffffff", minWidth:280 }}>
+          <SiebelHeader caseRef={scenario.caseData.ref} />
           <SiebelTabs activeScreen={currentScreen} onNavigate={navigateScreen} highlightTab={autoNavigated ? currentScreen : null} />
           <GuidanceBanner guidance={guidance} autoNavigated={autoNavigated} />
           <div style={{ flex:1, overflow:"auto" }}>
-            <SiebelScreen screenId={currentScreen} caseData={scenario.caseData} highlightFields={highlightFields} tooltips={fieldTooltips} />
+            <SiebelScreenRender screenId={currentScreen} caseData={scenario.caseData} highlightFields={highlightFields} />
           </div>
           <div style={{ padding:"6px 12px", borderTop:"1px solid #1e2b3d", display:"flex", alignItems:"center", gap:6, background:"#0d1520" }}>
             <div style={{ width:6, height:6, borderRadius:"50%", background:"#4da3ff" }} />
@@ -692,6 +756,7 @@ RULES: Stay in character. Short sentences (1-3). Tone: ${sc.caller.tone}. Start 
   );
 }
 
+function avgScore(scores) { if(!scores.length) return 0; return scores.reduce((a,s)=>a+(s.score||0),0)/scores.length; }
 function Badge({ ok, label }) { return <div style={{ padding:"4px 10px", borderRadius:20, fontSize:11, fontWeight:600, background:ok?"rgba(42,157,92,0.12)":"rgba(220,160,60,0.12)", color:ok?"#2a9d5c":"#dca040", display:"flex", alignItems:"center", gap:6 }}><div style={{ width:6, height:6, borderRadius:"50%", background:ok?"#2a9d5c":"#dca040" }} />{label}</div>; }
 
 const inputStyle = { width:"100%", padding:"6px 8px", background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:4, color:"#9ba8b5", fontSize:12, boxSizing:"border-box", fontFamily:"inherit" };
@@ -712,4 +777,6 @@ const toneColor = t=>({ background:t==="angry"?"rgba(220,60,60,0.1)":t==="frustr
 const backBtn = { background:"none", border:"none", color:"#5e6d7a", fontSize:12, cursor:"pointer", marginBottom:16, padding:0, fontFamily:"inherit" };
 const section = { background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:16, marginBottom:12 };
 const secTitle = { fontSize:11, textTransform:"uppercase", letterSpacing:1, color:"#4da3ff", marginBottom:8 };
+const formLabel = { display:"block", fontSize:11, color:"#5e6d7a", marginBottom:4, textTransform:"uppercase", letterSpacing:0.5 };
+const formInput = { width:"100%", padding:"8px 10px", background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:6, color:"#e8ecf0", fontSize:13, boxSizing:"border-box", fontFamily:"inherit" };
 const primaryBtn = { width:"100%", padding:"14px 0", background:"#4da3ff", border:"none", borderRadius:10, color:"#fff", fontSize:14, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"inherit" };

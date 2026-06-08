@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { SiebelHeader, SiebelTabs, SiebelScreenRender } from "./components/SiebelUI";
 
 // ═══════════════════════════════════════════════════
 // Scenarios
@@ -77,6 +78,11 @@ function useNovaSonic() {
   const audioCtxCaptureRef = useRef(null); const audioCtxPlayRef = useRef(null);
   const workletNodeRef = useRef(null); const nextStartTimeRef = useRef(0);
   const onTranscriptRef = useRef(null); const onTurnEndRef = useRef(null);
+  
+  const micRecorderRef = useRef(null);
+  const micChunksRef = useRef([]);
+  const aiPcmChunksRef = useRef([]);
+  const recordingIdRef = useRef(null);
 
   useEffect(() => {
     setSupported(!!navigator.mediaDevices?.getUserMedia);
@@ -109,9 +115,28 @@ function useNovaSonic() {
     ws.onmessage = (evt)=>{
       const msg = JSON.parse(evt.data);
       if(msg.type==='session_started'){ setConnected(true); setMuted(false);
-        wn.port.onmessage = e=>{ if(ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({type:'audio_chunk',audio:ab2b64(e.data.pcm)})); };
-      }
-      if(msg.type==='audio'){ playChunk(msg.audio); setSpeaking(true); }
+  // Start recording mic
+  recordingIdRef.current = Date.now().toString();
+  aiPcmChunksRef.current = [];
+  micChunksRef.current = [];
+  try {
+    const micRecorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm' });
+    micRecorder.ondataavailable = e => { if (e.data.size > 0) micChunksRef.current.push(e.data); };
+    micRecorder.start(1000);
+    micRecorderRef.current = micRecorder;
+  } catch(e) { console.warn('[Recording] Mic recorder failed:', e); }
+  wn.port.onmessage = e=>{ if(ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({type:'audio_chunk',audio:ab2b64(e.data.pcm)})); };
+}
+      if(msg.type==='audio'){ 
+  playChunk(msg.audio); setSpeaking(true);
+  // Buffer AI audio for recording
+  try {
+    const raw = atob(msg.audio);
+    const bytes = new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+    aiPcmChunksRef.current.push(bytes);
+  } catch {}
+}
       if(msg.type==='transcript' && onTranscriptRef.current) onTranscriptRef.current(msg.role,msg.text);
       if(msg.type==='turn_end'){ if(msg.role==='ASSISTANT') setTimeout(()=>setSpeaking(false),500); if(onTurnEndRef.current) onTurnEndRef.current(msg.role); }
     };
@@ -131,19 +156,52 @@ function useNovaSonic() {
     src.start(st); nextStartTimeRef.current=st+buf.duration;
   },[]);
 
-  const disconnect = useCallback(async()=>{
+const disconnect = useCallback(async()=>{
+    // Stop mic recording
+    let micBlob = null;
+    if (micRecorderRef.current && micRecorderRef.current.state !== 'inactive') {
+      await new Promise(resolve => {
+        micRecorderRef.current.onstop = resolve;
+        micRecorderRef.current.stop();
+      });
+      micBlob = new Blob(micChunksRef.current, { type: 'audio/webm' });
+      micRecorderRef.current = null;
+    }
+    // Combine AI PCM chunks
+    let aiBlob = null;
+    if (aiPcmChunksRef.current.length > 0) {
+      const totalLen = aiPcmChunksRef.current.reduce((a, b) => a + b.length, 0);
+      const combined = new Uint8Array(totalLen);
+      let offset = 0;
+      for (const chunk of aiPcmChunksRef.current) {
+        combined.set(chunk, offset);
+        offset += chunk.length;
+      }
+      aiBlob = combined;
+    }
+    // Close connections
     if(wsRef.current?.readyState===WebSocket.OPEN){ wsRef.current.send(JSON.stringify({type:'end_session'})); wsRef.current.close(); }
     workletNodeRef.current?.disconnect(); streamRef.current?.getTracks().forEach(t=>t.stop());
     audioCtxCaptureRef.current?.close().catch(()=>{}); audioCtxPlayRef.current?.close().catch(()=>{});
     workletNodeRef.current=streamRef.current=audioCtxCaptureRef.current=audioCtxPlayRef.current=null;
     setConnected(false); setMuted(true); setSpeaking(false);
+    // Return recording data
+    return { id: recordingIdRef.current, micBlob, aiBlob };
   },[]);
 
   const toggleMute = useCallback(()=>{ const t=streamRef.current?.getAudioTracks()[0]; if(t){ t.enabled=!t.enabled; setMuted(!t.enabled); } },[]);
 
-  return { connected, muted, speaking, supported, ready, connect, disconnect, toggleMute, onTranscriptRef, onTurnEndRef };
+  return { connected, muted, speaking, supported, ready, connect, disconnect, toggleMute, onTranscriptRef, onTurnEndRef, recordingIdRef };
 }
 function ab2b64(buf){ const b=new Uint8Array(buf); let s=''; for(let i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return btoa(s); }
+
+function blobToBase64(blob) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result.split(',')[1]);
+    reader.readAsDataURL(blob);
+  });
+}
 
 // ═══════════════════════════════════════════════════
 // Realistic Siebel Mock UI
@@ -155,190 +213,6 @@ const SIEBEL_TABS = [
   { id:"payment_history", label:"Payments", icon:"ti-cash" },
   { id:"notes_screen", label:"Notes", icon:"ti-file" },
 ];
-
-function SiebelToolbar({ caseRef }) {
-  return (
-    <div style={{ background:"#1a2332", padding:"6px 12px", borderBottom:"1px solid #2a3545", display:"flex", alignItems:"center", gap:8 }}>
-      <div style={{ display:"flex", gap:2 }}>
-        {["File","Edit","View","Navigate","Help"].map(m=>(
-          <span key={m} style={{ padding:"2px 8px", fontSize:11, color:"#8899aa", cursor:"default" }}>{m}</span>
-        ))}
-      </div>
-      <div style={{ flex:1 }} />
-      <div style={{ display:"flex", gap:4 }}>
-        {["ti-search","ti-refresh","ti-bookmark","ti-settings"].map(ic=>(
-          <span key={ic} style={{ width:24, height:24, display:"flex", alignItems:"center", justifyContent:"center", borderRadius:4, background:"#1e2b3d", cursor:"default" }}>
-            <i className={`ti ${ic}`} style={{ fontSize:13, color:"#667788" }} aria-hidden="true" />
-          </span>
-        ))}
-      </div>
-      <span style={{ fontSize:11, color:"#4a6a8a", marginLeft:8 }}>Case: {caseRef}</span>
-    </div>
-  );
-}
-
-function SiebelTabs({ activeScreen, onNavigate, highlightTab }) {
-  return (
-    <div style={{ background:"#141d28", padding:"0 12px", display:"flex", gap:0, borderBottom:"2px solid #0d1520" }}>
-      {SIEBEL_TABS.map(tab=>{
-        const active = tab.id === activeScreen;
-        const glow = tab.id === highlightTab && !active;
-        return (
-          <button key={tab.id} onClick={()=>onNavigate(tab.id)} style={{
-            padding:"8px 14px", fontSize:12, border:"none", cursor:"pointer", fontFamily:"inherit",
-            background: active ? "#1e2b3d" : glow ? "rgba(77,163,255,0.08)" : "transparent",
-            color: active ? "#4da3ff" : glow ? "#4da3ff" : "#667788",
-            borderBottom: active ? "2px solid #4da3ff" : glow ? "2px solid rgba(77,163,255,0.4)" : "2px solid transparent",
-            transition:"all 0.3s", display:"flex", alignItems:"center", gap:6,
-            animation: glow ? "tabGlow 1.5s ease infinite" : "none",
-          }}>
-            <i className={`ti ${tab.icon}`} style={{ fontSize:13 }} aria-hidden="true" />
-            {tab.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function HighlightField({ label, value, highlighted, tooltip }) {
-  return (
-    <div style={{ position:"relative", display:"flex", justifyContent:"space-between", padding:"7px 12px",
-      background: highlighted ? "rgba(77,163,255,0.06)" : "transparent",
-      borderLeft: highlighted ? "3px solid #4da3ff" : "3px solid transparent",
-      borderRadius:4, transition:"all 0.4s", animation: highlighted ? "fieldPulse 2s ease infinite" : "none" }}>
-      <span style={{ fontSize:12, color:"#5e6d7a", minWidth:140 }}>{label}</span>
-      <span style={{ fontSize:12, color: highlighted ? "#4da3ff" : "#e8ecf0", fontWeight: highlighted ? 600 : 400, textAlign:"right" }}>{value}</span>
-      {highlighted && tooltip && (
-        <div style={{ position:"absolute", right:-8, top:"50%", transform:"translateY(-50%) translateX(100%)", background:"#4da3ff", color:"#fff", padding:"4px 10px", borderRadius:6, fontSize:11, fontWeight:600, whiteSpace:"nowrap", zIndex:5, boxShadow:"0 2px 8px rgba(77,163,255,0.3)" }}>
-          <div style={{ position:"absolute", left:-4, top:"50%", transform:"translateY(-50%) rotate(45deg)", width:8, height:8, background:"#4da3ff" }} />
-          {tooltip}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SiebelScreen({ screenId, caseData, highlightFields, tooltips }) {
-  const hl = (f) => highlightFields.includes(f);
-  const tip = (f) => hl(f) ? (tooltips[f] || null) : null;
-
-  if (screenId === "case_overview") return (
-    <div>
-      <div style={{ padding:"10px 12px", background:"#141d28", borderBottom:"1px solid #1e2b3d", display:"flex", justifyContent:"space-between" }}>
-        <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Case overview — Contact details</span>
-        <span style={{ fontSize:11, color:"#5e6d7a" }}>Applet: CMS Case Detail</span>
-      </div>
-      <div style={{ padding:"8px 0", display:"flex", flexDirection:"column", gap:1 }}>
-        <HighlightField label="Case reference" value={caseData.ref} highlighted={hl("ref")} tooltip={tip("ref")} />
-        <HighlightField label="Paying parent" value={caseData.payingParent} highlighted={hl("pp")} tooltip={tip("pp")} />
-        <HighlightField label="Receiving parent" value={caseData.receivingParent} highlighted={hl("rp")} tooltip={tip("rp")} />
-        <HighlightField label="NI number" value={caseData.niNumber} highlighted={hl("ni")} tooltip={tip("ni")} />
-        <HighlightField label="Date of birth" value={caseData.dob} highlighted={hl("dob")} tooltip={tip("dob")} />
-        <HighlightField label="Phone" value={caseData.phone} highlighted={hl("phone")} tooltip={tip("phone")} />
-        <HighlightField label="Address" value={caseData.address} highlighted={hl("address")} />
-        <HighlightField label="Children" value={caseData.children?.join(", ")} highlighted={hl("children")} tooltip={tip("children")} />
-        <HighlightField label="Status" value={caseData.status} highlighted={hl("status")} tooltip={tip("status")} />
-        <HighlightField label="Collection method" value={caseData.collectionMethod} highlighted={hl("collection")} />
-        <HighlightField label="Current maintenance" value={caseData.currentMaint} highlighted={hl("maint")} />
-        <HighlightField label="Last action" value={caseData.lastAction} highlighted={hl("last")} tooltip={tip("last")} />
-      </div>
-    </div>
-  );
-  if (screenId === "income_details") return (
-    <div>
-      <div style={{ padding:"10px 12px", background:"#141d28", borderBottom:"1px solid #1e2b3d" }}>
-        <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Income details</span>
-      </div>
-      <div style={{ padding:"8px 0", display:"flex", flexDirection:"column", gap:1 }}>
-        <HighlightField label="Gross annual income" value={caseData.currentIncome} highlighted={hl("income")} tooltip={tip("income")} />
-        <HighlightField label="Income source" value="HMRC — PAYE" highlighted={hl("source")} tooltip={tip("source")} />
-        <HighlightField label="Calculation basis" value={caseData.calcBasis} highlighted={hl("calcBasis")} tooltip={tip("calcBasis")} />
-        <HighlightField label="Tax year" value="2025/26" highlighted={false} />
-        <HighlightField label="Shared care nights" value={caseData.sharedCare} highlighted={hl("sharedCare")} />
-        <HighlightField label="Other children" value={caseData.otherChildren} highlighted={false} />
-        <HighlightField label="Weekly liability" value={caseData.currentMaint} highlighted={hl("weekly")} />
-        <HighlightField label="Payment frequency" value={caseData.payFreq} highlighted={false} />
-      </div>
-    </div>
-  );
-  if (screenId === "income_action") return (
-    <div>
-      <div style={{ padding:"10px 12px", background:"#141d28", borderBottom:"1px solid #1e2b3d" }}>
-        <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Change of income — Action</span>
-      </div>
-      <div style={{ padding:12, display:"flex", flexDirection:"column", gap:10 }}>
-        {[{id:"reason",label:"Reason for change",type:"select",opts:["Job loss","New employment","Pay rise","Pay reduction","UC award"]},
-          {id:"newIncome",label:"New gross annual income",type:"input",ph:"£0.00"},
-          {id:"effDate",label:"Effective date",type:"input",ph:"DD/MM/YYYY"},
-          {id:"evidence",label:"Evidence type",type:"select",opts:["P45","Employer letter","UC award notice","Self-assessment"]},
-        ].map(f=>(
-          <div key={f.id} style={{ padding:"6px 10px", borderRadius:4, borderLeft: hl(f.id)?"3px solid #4da3ff":"3px solid transparent", background: hl(f.id)?"rgba(77,163,255,0.06)":"transparent", animation: hl(f.id)?"fieldPulse 2s ease infinite":"none", transition:"all 0.4s" }}>
-            <div style={{ fontSize:11, color:"#5e6d7a", marginBottom:4 }}>{f.label}</div>
-            {f.type==="select" ? <select style={inputStyle}><option>Select...</option>{f.opts.map(o=><option key={o}>{o}</option>)}</select> : <input style={inputStyle} placeholder={f.ph} />}
-          </div>
-        ))}
-        <div style={{ marginTop:8, padding:"10px 14px", background:"rgba(77,163,255,0.06)", borderRadius:6, border:"1px solid rgba(77,163,255,0.15)", animation: hl("newCalc")?"fieldPulse 2s ease infinite":"none" }}>
-          <div style={{ fontSize:11, color:"#5e6d7a", marginBottom:4 }}>New calculated maintenance</div>
-          <div style={{ fontSize:20, fontWeight:700, color:"#4da3ff" }}>£—/week</div>
-        </div>
-      </div>
-    </div>
-  );
-  if (screenId === "payment_history") return (
-    <div>
-      <div style={{ padding:"10px 12px", background:"#141d28", borderBottom:"1px solid #1e2b3d" }}>
-        <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Payment history</span>
-      </div>
-      <div style={{ padding:"8px 12px" }}>
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:4, marginBottom:6 }}>
-          {["Date","Amount","Status"].map(h=><span key={h} style={{ fontSize:10, color:"#5e6d7a", textTransform:"uppercase", letterSpacing:.5 }}>{h}</span>)}
-        </div>
-        {[{d:"08/04",s:"Missed",m:true},{d:"01/04",s:"Missed",m:true},{d:"25/03",s:"Missed",m:true},{d:"18/03",s:"Missed",m:true},{d:"11/03",s:"Missed",m:true},{d:"04/03",s:"Missed",m:true},{d:"25/02",s:"Received"},{d:"18/02",s:"Received"}].map((r,i)=>(
-          <div key={i} style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:4, padding:"5px 0", borderBottom:"1px solid rgba(255,255,255,0.04)", background: r.m&&hl("missed")?"rgba(220,60,60,0.06)":"transparent", animation: r.m&&hl("missed")?"fieldPulse 2s ease infinite":"none" }}>
-            <span style={{ fontSize:12, color:"#9ba8b5" }}>{r.d}/2026</span>
-            <span style={{ fontSize:12, color:"#9ba8b5" }}>£43.85</span>
-            <span style={{ fontSize:11, color:r.m?"#dc3c3c":"#2a9d5c", fontWeight:600 }}>{r.s}</span>
-          </div>
-        ))}
-        <div style={{ marginTop:10, padding:10, background:"rgba(220,60,60,0.04)", borderRadius:6, border: hl("arrears")?"1px solid rgba(220,60,60,0.3)":"1px solid transparent", animation: hl("arrears")?"fieldPulse 2s ease infinite":"none" }}>
-          <div style={{ fontSize:11, color:"#5e6d7a" }}>Total arrears</div>
-          <div style={{ fontSize:18, fontWeight:700, color:"#dc3c3c" }}>{caseData.arrears || "£0.00"}</div>
-        </div>
-        {hl("enforcement") && (
-          <div style={{ marginTop:10, padding:10, background:"rgba(77,163,255,0.04)", borderRadius:6, border:"1px solid rgba(77,163,255,0.15)" }}>
-            <div style={{ fontSize:11, color:"#4da3ff", marginBottom:4 }}>Enforcement options</div>
-            {["Deduction from earnings order","Regular deduction order","Lump sum deduction order","Liability order","Disqualification from driving"].map(o=>(
-              <div key={o} style={{ fontSize:12, color:"#9ba8b5", padding:"3px 0" }}>• {o}</div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-  // notes_screen
-  return (
-    <div>
-      <div style={{ padding:"10px 12px", background:"#141d28", borderBottom:"1px solid #1e2b3d" }}>
-        <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Case notes & correspondence</span>
-      </div>
-      <div style={{ padding:12, display:"flex", flexDirection:"column", gap:10 }}>
-        <div style={{ border: hl("noteType")||hl("noteText") ? "1px solid rgba(77,163,255,0.3)" : "1px solid #1e2b3d", borderRadius:6, padding:10, animation: hl("noteText")?"fieldPulse 2s ease infinite":"none" }}>
-          <div style={{ fontSize:11, color:"#5e6d7a", marginBottom:6 }}>New note</div>
-          <select style={{ ...inputStyle, marginBottom:6 }}><option>Note type...</option><option>Phone call — inbound</option><option>Complaint logged</option><option>Action taken</option></select>
-          <textarea style={{ ...inputStyle, minHeight:70, resize:"vertical" }} placeholder="Enter case note..." />
-        </div>
-        <div style={{ fontSize:11, color:"#5e6d7a" }}>Previous notes</div>
-        {[{date:"14/02/2026",type:"Annual review",text:"Standard review completed."},{date:"03/11/2025",type:"Phone call",text:"RP confirmed bank details."}].map((n,i)=>(
-          <div key={i} style={{ padding:8, background:"rgba(255,255,255,0.02)", borderRadius:4, borderLeft:"3px solid #1e2b3d" }}>
-            <div style={{ display:"flex", justifyContent:"space-between" }}><span style={{ fontSize:11, fontWeight:500, color:"#9ba8b5" }}>{n.type}</span><span style={{ fontSize:10, color:"#5e6d7a" }}>{n.date}</span></div>
-            <div style={{ fontSize:11, color:"#5e6d7a", marginTop:2 }}>{n.text}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 // ═══════════════════════════════════════════════════
 // Guidance banner
@@ -377,6 +251,10 @@ export default function CMSVoiceTraining() {
   const [stepScores, setStepScores] = useState([]);
   const [reviewLoading, setReviewLoading] = useState(false);
   const [customScenarios, setCustomScenarios] = useState([]);
+  const [qualityMetrics, setQualityMetrics] = useState({});
+  const [overallFeedback, setOverallFeedback] = useState("");
+  const [callHistory, setCallHistory] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
   const [editingScenario, setEditingScenario] = useState(null);
   const emptyScenario = { title:"", desc:"", icon:"📞", caller:{ name:"", tone:"neutral", voiceKey:"male_british", background:"" }, caseData:{ ref:"CMS-NEW", payingParent:"", receivingParent:"", children:[], currentIncome:"", currentMaint:"", status:"Active", lastAction:"", niNumber:"", dob:"", phone:"", address:"", calcBasis:"Gross income", sharedCare:"0", otherChildren:"None", collectionMethod:"Direct Pay", payFreq:"Weekly" }, steps:[{ id:"step1", label:"", screen:"case_overview", hint:"", fields:[] }] };
   const [form, setForm] = useState(emptyScenario);
@@ -390,6 +268,10 @@ export default function CMSVoiceTraining() {
   // Load custom scenarios
   useEffect(()=>{
     fetch('/api/scenarios').then(r=>r.json()).then(d=>setCustomScenarios(d.scenarios||[])).catch(()=>{});
+  },[]);
+
+  useEffect(()=>{
+    fetch('/api/metrics').then(r=>r.json()).then(d=>setCallHistory(d.metrics||[])).catch(()=>{});
   },[]);
 
   const allScenarios = [...SCENARIOS, ...customScenarios];
@@ -488,7 +370,8 @@ RULES:
 4. PACING: Speak at a natural, measured pace. Pause briefly before responding — as a real caller would need a moment to process what they've heard. Do not rush.
 5. Wait for the caseworker to finish speaking before you respond. Do not interrupt or overlap.
 6. Give the caseworker time to navigate their system. If they say "let me check" or "one moment", wait patiently.
-7. Never prefix your speech with your name. No brackets or metadata in your speech.`;
+7. Never prefix your speech with your name. No brackets or metadata in your speech.
+8. BREATHING: Include natural pauses in your speech. Pause briefly between sentences as a real person would. Take a breath before starting a new thought. Do not speak in one continuous stream.`;
 
   const beginTraining = async ()=>{
     setPhase("training"); setStepScores([]); setTranscripts([]); setCurrentUserText(""); setCurrentAssistantText(""); setRecentText(""); setCallDuration(0); setSuggestedNav(null); setShowTranscript(false);
@@ -499,19 +382,55 @@ RULES:
   };
   const endTraining = async ()=>{
     clearInterval(callTimerRef.current);
-    await voice.disconnect();
+    const recordingData = await voice.disconnect();
     setPhase("review");
     setReviewLoading(true);
     setStepScores([]);
+    setQualityMetrics({});
+    setOverallFeedback("");
+    
+    // Save recording in background
+    const recordingId = recordingData?.id;
+    if (recordingData?.micBlob || recordingData?.aiBlob) {
+      try {
+        const micBase64 = recordingData.micBlob ? await blobToBase64(recordingData.micBlob) : null;
+        const aiBase64 = recordingData.aiBlob ? ab2b64(recordingData.aiBlob.buffer) : null;
+        await fetch('/api/recordings', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            callId: recordingId, micAudio: micBase64, aiAudio: aiBase64,
+            scenarioTitle: scenario.title, callerName: scenario.caller.name, duration: callDuration,
+          }),
+        });
+      } catch(e) { console.error('Recording save failed:', e); }
+    }
+
+    // Evaluate
     try {
       const fullTranscript = transcripts.map(t=>`${t.role==='caseworker'?'Caseworker':scenario.caller.name}: ${t.text}`).join('\n');
       const res = await fetch('/api/evaluate', {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ transcript: fullTranscript, steps: scenario.steps, callerName: scenario.caller.name, scenarioTitle: scenario.title }),
+        body: JSON.stringify({ transcript: fullTranscript, steps: scenario.steps, callerName: scenario.caller.name, scenarioTitle: scenario.title, callDuration }),
       });
-      if (res.ok) { const data = await res.json(); setStepScores(data.scores || []); }
+      if (res.ok) {
+        const data = await res.json();
+        setStepScores(data.scores || []);
+        setQualityMetrics(data.quality || {});
+        setOverallFeedback(data.overallFeedback || "");
+        await fetch('/api/metrics', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({
+            scenarioId: scenario.id, scenarioTitle: scenario.title,
+            callerName: scenario.caller.name, callDuration, recordingId,
+            stepScores: data.scores || [], quality: data.quality || {},
+            overallFeedback: data.overallFeedback || "",
+            transcriptLength: transcripts.length,
+          }),
+        });
+      }
     } catch(e) { console.error('Evaluation failed:', e); }
     setReviewLoading(false);
+    fetch('/api/metrics').then(r=>r.json()).then(d=>setCallHistory(d.metrics||[])).catch(()=>{});
   };
 
   const acceptSuggestedNav = ()=>{
@@ -544,7 +463,7 @@ RULES:
           <h1 style={{ fontSize:28, fontWeight:700, color:"#e8ecf0", margin:0 }}>Voice training simulator</h1>
           <p style={{ fontSize:14, color:"#5e6d7a", marginTop:8, lineHeight:1.6 }}>Real-time voice training with AI-driven Siebel navigation. The system watches the conversation and guides you to the right screens automatically.</p>
           <div style={{ marginTop:12, display:"flex", gap:8, flexWrap:"wrap" }}>
-            <Badge ok={voice.ready} label={voice.ready?"Nova Sonic ready":"Not configured"} />
+            <Badge ok={voice.ready} label={voice.ready?"AI Ready":"Not configured"} />
             <Badge ok={voice.supported} label={voice.supported?"Mic available":"Needs HTTPS"} />
           </div>
         </div>
@@ -724,71 +643,188 @@ RULES:
   // ── Review ──
   if (phase==="review") return (
     <div style={rootStyle}><style>{cssVars}</style>
-      <div style={{ maxWidth:700, margin:"0 auto", padding:"32px 20px" }}>
-        <h2 style={{ fontSize:22, fontWeight:700, color:"#e8ecf0", marginBottom:4 }}>Training review</h2>
-        <p style={{ fontSize:13, color:"#5e6d7a", marginBottom:6 }}>{scenario.title} — {scenario.caller.name} — {formatTime(callDuration)}</p>
-
-        {/* Overall score */}
-        {stepScores.length > 0 && (
-          <div style={{ display:"flex", gap:12, marginBottom:16 }}>
-            <div style={{ padding:"16px 20px", background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:12, flex:1, textAlign:"center" }}>
-              <div style={{ fontSize:28, fontWeight:700, color: avgScore(stepScores) >= 4 ? "#2a9d5c" : avgScore(stepScores) >= 3 ? "#dca040" : "#dc3c3c" }}>{avgScore(stepScores).toFixed(1)}/5</div>
-              <div style={{ fontSize:12, color:"#5e6d7a", marginTop:4 }}>Overall score</div>
-            </div>
-            <div style={{ padding:"16px 20px", background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:12, flex:1, textAlign:"center" }}>
-              <div style={{ fontSize:28, fontWeight:700, color:"#e8ecf0" }}>{stepScores.filter(s=>s.status==="completed").length}/{scenario.steps.length}</div>
-              <div style={{ fontSize:12, color:"#5e6d7a", marginTop:4 }}>Steps completed</div>
-            </div>
-          </div>
-        )}
-
-        {/* Step-by-step review */}
-        <div style={{ fontSize:11, textTransform:"uppercase", letterSpacing:1, color:"#4da3ff", marginBottom:8 }}>Step-by-step assessment</div>
-        {reviewLoading && <div style={{ padding:20, textAlign:"center", color:"#5e6d7a" }}>Evaluating your performance...</div>}
-        {stepScores.map((s,i)=>(
-          <div key={i} style={{ background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:14, marginBottom:8 }}>
-            <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:6 }}>
-              <div style={{ width:28, height:28, borderRadius:"50%", background: s.status==="completed"?"rgba(42,157,92,0.15)":s.status==="partial"?"rgba(220,160,60,0.15)":"rgba(220,60,60,0.1)", color: s.status==="completed"?"#2a9d5c":s.status==="partial"?"#dca040":"#dc3c3c", display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, flexShrink:0 }}>{s.status==="completed"?"\u2713":s.status==="partial"?"~":"\u2717"}</div>
-              <div style={{ flex:1 }}>
-                <div style={{ fontSize:13, fontWeight:600, color:"#e8ecf0" }}>Step {(s.step||i)+1}: {s.label || scenario.steps[s.step||i]?.label}</div>
-              </div>
-              <div style={{ display:"flex", gap:2 }}>
-                {[1,2,3,4,5].map(n=>(
-                  <div key={n} style={{ width:8, height:8, borderRadius:"50%", background: n<=s.score ? (s.score>=4?"#2a9d5c":s.score>=3?"#dca040":"#dc3c3c") : "rgba(255,255,255,0.08)" }} />
-                ))}
-                <span style={{ fontSize:11, color:"#5e6d7a", marginLeft:4 }}>{s.score}/5</span>
-              </div>
-            </div>
-            <div style={{ fontSize:12, color:"#9ba8b5", lineHeight:1.6, marginLeft:38 }}>{s.feedback}</div>
-          </div>
-        ))}
-        {!reviewLoading && stepScores.length===0 && scenario.steps.map((s,i)=>(
-          <div key={i} style={{ background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:14, marginBottom:8 }}>
-            <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-              <div style={{ width:28, height:28, borderRadius:"50%", background:"rgba(255,255,255,0.04)", color:"#5e6d7a", display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700 }}>{i+1}</div>
-              <div style={{ fontSize:13, fontWeight:600, color:"#e8ecf0" }}>{s.label}</div>
-              <span style={{ fontSize:11, color:"#5e6d7a", marginLeft:"auto", fontStyle:"italic" }}>Not assessed</span>
-            </div>
-          </div>
-        ))}
-
-        {/* Collapsible transcript */}
-        <div style={{ marginTop:16, background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, overflow:"hidden" }}>
-          <button onClick={()=>setShowTranscript(!showTranscript)} style={{ width:"100%", padding:"12px 14px", background:"none", border:"none", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"space-between", fontFamily:"inherit" }}>
-            <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Full transcript ({transcripts.length} messages)</span>
-            <span style={{ fontSize:11, color:"#5e6d7a" }}>{showTranscript?"Hide":"Show"}</span>
+      <div style={{ maxWidth:750, margin:"0 auto", padding:"32px 20px" }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:4 }}>
+          <h2 style={{ fontSize:22, fontWeight:700, color:"#e8ecf0", margin:0 }}>Training review</h2>
+          <button onClick={()=>setShowHistory(!showHistory)} style={{ fontSize:12, color:"#4da3ff", background:"none", border:"1px solid rgba(77,163,255,0.3)", borderRadius:6, padding:"4px 12px", cursor:"pointer", fontFamily:"inherit" }}>
+            {showHistory ? "← Back to review" : `History (${callHistory.length})`}
           </button>
-          {showTranscript && (
-            <div style={{ padding:"0 14px 14px", maxHeight:300, overflow:"auto" }}>
-              {transcripts.map((t,i)=>(
-                <div key={i} style={{ marginBottom:6, fontSize:12 }}>
-                  <span style={{ fontWeight:600, color:t.role==='caseworker'?"#4da3ff":"#e8ecf0" }}>{t.role==='caseworker'?'You':scenario.caller.name}:</span>
-                  <span style={{ color:"#9ba8b5", marginLeft:6 }}>{t.text}</span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
+        <p style={{ fontSize:13, color:"#5e6d7a", marginBottom:16 }}>{scenario.title} — {scenario.caller.name} — {formatTime(callDuration)}</p>
+
+        {/* ── History view ── */}
+        {showHistory ? (
+          <div>
+            <div style={{ fontSize:11, textTransform:"uppercase", letterSpacing:1, color:"#4da3ff", marginBottom:12 }}>Call history</div>
+            {callHistory.length === 0 && <div style={{ color:"#5e6d7a", fontStyle:"italic", padding:20, textAlign:"center" }}>No previous calls recorded</div>}
+            {callHistory.slice().reverse().map((h,i)=>{
+              const qa = h.quality || {};
+              const qAvg = [qa.activeListen?.score, qa.toneEmpathy?.score, qa.clarity?.score, qa.flow?.score].filter(Boolean);
+              const qualityAvg = qAvg.length ? (qAvg.reduce((a,b)=>a+b,0)/qAvg.length).toFixed(1) : "—";
+              const stepAvg = h.stepScores?.length ? (h.stepScores.reduce((a,s)=>a+(s.score||0),0)/h.stepScores.length).toFixed(1) : "—";
+              return (
+                <div key={h.id||i} style={{ background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:14, marginBottom:8 }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
+                    <div>
+                      <span style={{ fontSize:13, fontWeight:600, color:"#e8ecf0" }}>{h.scenarioTitle}</span>
+                      <span style={{ fontSize:11, color:"#5e6d7a", marginLeft:8 }}>{h.callerName}</span>
+                    </div>
+                    <span style={{ fontSize:11, color:"#5e6d7a" }}>{new Date(h.timestamp).toLocaleDateString('en-GB')} {new Date(h.timestamp).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span>
+                  </div>
+                  <div style={{ display:"flex", gap:16, fontSize:12 }}>
+                    <span style={{ color:"#9ba8b5" }}>Steps: <strong style={{ color: stepAvg >= 4 ? "#2a9d5c" : stepAvg >= 3 ? "#dca040" : "#dc3c3c" }}>{stepAvg}/5</strong></span>
+                    <span style={{ color:"#9ba8b5" }}>Quality: <strong style={{ color: qualityAvg >= 4 ? "#2a9d5c" : qualityAvg >= 3 ? "#dca040" : "#dc3c3c" }}>{qualityAvg}/5</strong></span>
+                    <span style={{ color:"#9ba8b5" }}>Duration: {h.callDuration ? formatTime(h.callDuration) : "—"}</span>
+                    <span style={{ color:"#9ba8b5" }}>Turns: {h.transcriptLength || "—"}</span>
+                  </div>
+                  {h.overallFeedback && <div style={{ fontSize:12, color:"#9ba8b5", marginTop:6, lineHeight:1.5, borderTop:"1px solid rgba(255,255,255,0.05)", paddingTop:6 }}>{h.overallFeedback}</div>}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <>
+            {/* ── Quality Metrics ── */}
+            {Object.keys(qualityMetrics).length > 0 && (
+              <>
+                <div style={{ fontSize:11, textTransform:"uppercase", letterSpacing:1, color:"#4da3ff", marginBottom:8 }}>Call quality metrics</div>
+                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:16 }}>
+                  {[
+                    { key:"activeListen", label:"Active Listening", icon:"👂" },
+                    { key:"toneEmpathy", label:"Tone & Empathy", icon:"💬" },
+                    { key:"clarity", label:"Communication Clarity", icon:"🔊" },
+                    { key:"flow", label:"Conversation Flow", icon:"🔄" },
+                  ].map(({key, label, icon})=>{
+                    const m = qualityMetrics[key];
+                    if (!m) return null;
+                    const sc = m.score || 0;
+                    const col = sc >= 4 ? "#2a9d5c" : sc >= 3 ? "#dca040" : "#dc3c3c";
+                    return (
+                      <div key={key} style={{ background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:14 }}>
+                        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
+                          <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                            <span style={{ fontSize:16 }}>{icon}</span>
+                            <span style={{ fontSize:12, fontWeight:600, color:"#e8ecf0" }}>{label}</span>
+                          </div>
+                          <span style={{ fontSize:18, fontWeight:700, color:col }}>{sc}/5</span>
+                        </div>
+                        <div style={{ width:"100%", height:4, borderRadius:2, background:"rgba(255,255,255,0.06)", marginBottom:6 }}>
+                          <div style={{ width:`${sc*20}%`, height:4, borderRadius:2, background:col, transition:"width 0.5s" }} />
+                        </div>
+                        <div style={{ fontSize:11, color:"#9ba8b5", lineHeight:1.5 }}>{m.feedback}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {/* Overall feedback */}
+            {overallFeedback && (
+              <div style={{ background:"rgba(77,163,255,0.04)", border:"1px solid rgba(77,163,255,0.12)", borderRadius:10, padding:14, marginBottom:16 }}>
+                <div style={{ fontSize:11, textTransform:"uppercase", letterSpacing:1, color:"#4da3ff", marginBottom:6 }}>Overall assessment</div>
+                <div style={{ fontSize:13, color:"#e8ecf0", lineHeight:1.7 }}>{overallFeedback}</div>
+              </div>
+            )}
+
+            {/* Overall score cards */}
+            {stepScores.length > 0 && (
+              <div style={{ display:"flex", gap:12, marginBottom:16 }}>
+                <div style={{ padding:"16px 20px", background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:12, flex:1, textAlign:"center" }}>
+                  <div style={{ fontSize:28, fontWeight:700, color: avgScore(stepScores) >= 4 ? "#2a9d5c" : avgScore(stepScores) >= 3 ? "#dca040" : "#dc3c3c" }}>{avgScore(stepScores).toFixed(1)}/5</div>
+                  <div style={{ fontSize:12, color:"#5e6d7a", marginTop:4 }}>Steps score</div>
+                </div>
+                <div style={{ padding:"16px 20px", background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:12, flex:1, textAlign:"center" }}>
+                  <div style={{ fontSize:28, fontWeight:700, color:"#e8ecf0" }}>{stepScores.filter(s=>s.status==="completed").length}/{scenario.steps.length}</div>
+                  <div style={{ fontSize:12, color:"#5e6d7a", marginTop:4 }}>Completed</div>
+                </div>
+                {Object.keys(qualityMetrics).length > 0 && (
+                  <div style={{ padding:"16px 20px", background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:12, flex:1, textAlign:"center" }}>
+                    <div style={{ fontSize:28, fontWeight:700, color: qualityAvgScore(qualityMetrics) >= 4 ? "#2a9d5c" : qualityAvgScore(qualityMetrics) >= 3 ? "#dca040" : "#dc3c3c" }}>{qualityAvgScore(qualityMetrics).toFixed(1)}/5</div>
+                    <div style={{ fontSize:12, color:"#5e6d7a", marginTop:4 }}>Quality score</div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Step-by-step review */}
+            <div style={{ fontSize:11, textTransform:"uppercase", letterSpacing:1, color:"#4da3ff", marginBottom:8 }}>Step-by-step assessment</div>
+            {reviewLoading && <div style={{ padding:20, textAlign:"center", color:"#5e6d7a" }}>Evaluating your performance...</div>}
+            {stepScores.map((s,i)=>(
+              <div key={i} style={{ background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:14, marginBottom:8 }}>
+                <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:6 }}>
+                  <div style={{ width:28, height:28, borderRadius:"50%", background: s.status==="completed"?"rgba(42,157,92,0.15)":s.status==="partial"?"rgba(220,160,60,0.15)":"rgba(220,60,60,0.1)", color: s.status==="completed"?"#2a9d5c":s.status==="partial"?"#dca040":"#dc3c3c", display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, flexShrink:0 }}>{s.status==="completed"?"\u2713":s.status==="partial"?"~":"\u2717"}</div>
+                  <div style={{ flex:1 }}>
+                    <div style={{ fontSize:13, fontWeight:600, color:"#e8ecf0" }}>Step {(s.step||i)+1}: {s.label || scenario.steps[s.step||i]?.label}</div>
+                  </div>
+                  <div style={{ display:"flex", gap:2 }}>
+                    {[1,2,3,4,5].map(n=>(
+                      <div key={n} style={{ width:8, height:8, borderRadius:"50%", background: n<=s.score ? (s.score>=4?"#2a9d5c":s.score>=3?"#dca040":"#dc3c3c") : "rgba(255,255,255,0.08)" }} />
+                    ))}
+                    <span style={{ fontSize:11, color:"#5e6d7a", marginLeft:4 }}>{s.score}/5</span>
+                  </div>
+                </div>
+                <div style={{ fontSize:12, color:"#9ba8b5", lineHeight:1.6, marginLeft:38 }}>{s.feedback}</div>
+              </div>
+            ))}
+            {!reviewLoading && stepScores.length===0 && scenario.steps.map((s,i)=>(
+              <div key={i} style={{ background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:14, marginBottom:8 }}>
+                <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                  <div style={{ width:28, height:28, borderRadius:"50%", background:"rgba(255,255,255,0.04)", color:"#5e6d7a", display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700 }}>{i+1}</div>
+                  <div style={{ fontSize:13, fontWeight:600, color:"#e8ecf0" }}>{s.label}</div>
+                  <span style={{ fontSize:11, color:"#5e6d7a", marginLeft:"auto", fontStyle:"italic" }}>Not assessed</span>
+                </div>
+              </div>
+            ))}
+            {/* Call Recording Replay */}
+            {voice.recordingIdRef?.current && (
+              <div style={{ background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:14, marginBottom:12 }}>
+                <div style={{ fontSize:11, textTransform:"uppercase", letterSpacing:1, color:"#4da3ff", marginBottom:10 }}>Call Recording</div>
+                <div style={{ display:"flex", gap:12, alignItems:"center" }}>
+                  <div style={{ flex:1 }}>
+                    <div style={{ fontSize:12, color:"#9ba8b5", marginBottom:6 }}>Your voice (caseworker)</div>
+                    <audio controls style={{ width:"100%", height:36 }} src={`/api/recordings/${voice.recordingIdRef.current}/caseworker`} />
+                  </div>
+                  <div style={{ flex:1 }}>
+                    <div style={{ fontSize:12, color:"#9ba8b5", marginBottom:6 }}>{scenario.caller.name} (AI caller)</div>
+                    <audio controls style={{ width:"100%", height:36 }} src={`/api/recordings/${voice.recordingIdRef.current}/caller`} />
+                  </div>
+                </div>
+                <div style={{ marginTop:10, display:"flex", gap:8 }}>
+                  <button onClick={()=>{
+                    const a1 = document.querySelectorAll('audio');
+                    a1.forEach(a=>{ a.currentTime=0; a.play(); });
+                  }} style={{ padding:"6px 16px", background:"#4da3ff", border:"none", borderRadius:6, color:"#fff", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
+                    ▶ Play both together
+                  </button>
+                  <button onClick={()=>{
+                    document.querySelectorAll('audio').forEach(a=>{ a.pause(); a.currentTime=0; });
+                  }} style={{ padding:"6px 12px", background:"none", border:"1px solid rgba(255,255,255,0.1)", borderRadius:6, color:"#5e6d7a", fontSize:12, cursor:"pointer", fontFamily:"inherit" }}>
+                    Stop
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Collapsible transcript */}
+            <div style={{ marginTop:16, background:"#111921", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, overflow:"hidden" }}>
+              <button onClick={()=>setShowTranscript(!showTranscript)} style={{ width:"100%", padding:"12px 14px", background:"none", border:"none", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"space-between", fontFamily:"inherit" }}>
+                <span style={{ fontSize:13, fontWeight:500, color:"#e8ecf0" }}>Full transcript ({transcripts.length} messages)</span>
+                <span style={{ fontSize:11, color:"#5e6d7a" }}>{showTranscript?"Hide":"Show"}</span>
+              </button>
+              {showTranscript && (
+                <div style={{ padding:"0 14px 14px", maxHeight:300, overflow:"auto" }}>
+                  {transcripts.map((t,i)=>(
+                    <div key={i} style={{ marginBottom:6, fontSize:12 }}>
+                      <span style={{ fontWeight:600, color:t.role==='caseworker'?"#4da3ff":"#e8ecf0" }}>{t.role==='caseworker'?'You':scenario.caller.name}:</span>
+                      <span style={{ color:"#9ba8b5", marginLeft:6 }}>{t.text}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
 
         <div style={{ display:"flex", gap:10, marginTop:16 }}>
           <button onClick={()=>startScenario(scenario)} style={{ ...primaryBtn, flex:1 }}>Retry this scenario</button>
@@ -797,6 +833,7 @@ RULES:
       </div>
     </div>
   );
+     
 
 
   // ── Training (voice call view) ──
@@ -804,7 +841,7 @@ RULES:
     <div style={rootStyle}><style>{cssVars}</style>
       <div style={{ display:"flex", height:"100%", minHeight:600 }}>
         {/* Left: voice call panel */}
-        <div style={{ flex:"1 1 50%", display:"flex", flexDirection:"column", borderRight:"1px solid rgba(255,255,255,0.08)" }}>
+        <div style={{ flex:"1 1 30%", display:"flex", flexDirection:"column", borderRight:"1px solid rgba(255,255,255,0.08)" }}>
 
           {/* Caller card */}
           <div style={{ padding:"24px 20px 16px", textAlign:"center", borderBottom:"1px solid rgba(255,255,255,0.05)" }}>
@@ -920,12 +957,12 @@ RULES:
         </div>
 
         {/* Right: Siebel */}
-        <div style={{ flex:"1 1 50%", display:"flex", flexDirection:"column", background:"#0f1620", minWidth:280 }}>
-          <SiebelToolbar caseRef={scenario.caseData.ref} />
+        <div style={{ flex:"1 1 70%", display:"flex", flexDirection:"column", background:"#ffffff", minWidth:280 }}>
+          <SiebelHeader caseRef={scenario.caseData.ref} />
           <SiebelTabs activeScreen={currentScreen} onNavigate={navigateScreen} highlightTab={autoNavigated ? currentScreen : null} />
           <GuidanceBanner guidance={guidance} autoNavigated={autoNavigated} />
           <div style={{ flex:1, overflow:"auto" }}>
-            <SiebelScreen screenId={currentScreen} caseData={scenario.caseData} highlightFields={highlightFields} tooltips={fieldTooltips} />
+            <SiebelScreenRender screenId={currentScreen} caseData={scenario.caseData} highlightFields={highlightFields} />
           </div>
           <div style={{ padding:"6px 12px", borderTop:"1px solid #1e2b3d", display:"flex", alignItems:"center", gap:6, background:"#0d1520" }}>
             <div style={{ width:6, height:6, borderRadius:"50%", background:"#4da3ff" }} />
@@ -940,6 +977,7 @@ RULES:
 }
 
 function avgScore(scores) { if(!scores.length) return 0; return scores.reduce((a,s)=>a+(s.score||0),0)/scores.length; }
+function qualityAvgScore(q) { const vals = [q.activeListen?.score, q.toneEmpathy?.score, q.clarity?.score, q.flow?.score].filter(Boolean); return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0; }
 function Badge({ ok, label }) { return <div style={{ padding:"4px 10px", borderRadius:20, fontSize:11, fontWeight:600, background:ok?"rgba(42,157,92,0.12)":"rgba(220,160,60,0.12)", color:ok?"#2a9d5c":"#dca040", display:"flex", alignItems:"center", gap:6 }}><div style={{ width:6, height:6, borderRadius:"50%", background:ok?"#2a9d5c":"#dca040" }} />{label}</div>; }
 
 const inputStyle = { width:"100%", padding:"6px 8px", background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:4, color:"#9ba8b5", fontSize:12, boxSizing:"border-box", fontFamily:"inherit" };

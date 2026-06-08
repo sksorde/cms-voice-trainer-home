@@ -3,7 +3,7 @@ import express from 'express';
 import { createServer } from 'http';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { readFile, writeFile } from 'fs/promises';
+import { readFile, writeFile, mkdir } from 'fs/promises';
 import { randomUUID } from 'crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
@@ -20,8 +20,8 @@ const MODEL_ID = process.env.NOVA_SONIC_MODEL_ID || 'amazon.nova-sonic-v1:0';
 // Voice IDs available in Nova Sonic
 const VOICE_MAP = {
   male_british:   process.env.VOICE_MALE   || 'matthew',
-  female_british: process.env.VOICE_FEMALE || 'ruth',
-  female_young:   process.env.VOICE_YOUNG  || 'tiffany',
+  female_british: process.env.VOICE_FEMALE || 'amy',
+  female_young:   process.env.VOICE_YOUNG  || 'amy',
 };
 
 // ── AWS client ──
@@ -122,8 +122,9 @@ Respond ONLY with JSON, no other text:
 });
 
 // ── Post-call step-by-step evaluation ──
+// ── Post-call evaluation with quality metrics ──
 app.post('/api/evaluate', async (req, res) => {
-  const { transcript, steps, callerName, scenarioTitle } = req.body;
+  const { transcript, steps, callerName, scenarioTitle, callDuration } = req.body;
   if (!transcript || !steps) return res.status(400).json({ error: 'Missing data' });
 
   try {
@@ -142,25 +143,186 @@ ${stepsDesc}
 FULL TRANSCRIPT:
 ${transcript}
 
-For EACH step, assess how well the caseworker handled it. Consider: Did they cover the step? Follow correct procedure? Appropriate tone? Miss anything?
+Evaluate TWO things:
 
-Respond ONLY with a JSON array, no other text:
-[{"step": 0, "label": "step label", "score": 1-5, "status": "completed|partial|missed", "feedback": "1-2 sentence assessment"}]
+1. STEP ASSESSMENT: For EACH procedure step, assess how well the caseworker handled it.
 
-Score: 5=excellent, 4=good, 3=adequate, 2=needs work, 1=missed` }],
+2. QUALITY METRICS: Score these four competencies across the ENTIRE call (1-5 each):
+- Active Listening: Did they demonstrate understanding, avoid interruptions, and capture customer details accurately?
+- Tone and Empathy: Did they maintain a professional, respectful, and comforting voice, especially with frustrated callers?
+- Communication Clarity: Did they explain solutions clearly using simple language rather than technical jargon?
+- Conversation Flow: Did they confidently guide and control the pace from greeting to conclusion?
+
+Respond ONLY with JSON, no other text:
+{
+  "steps": [{"step": 0, "label": "step label", "score": 1-5, "status": "completed|partial|missed", "feedback": "1-2 sentence assessment"}],
+  "quality": {
+    "activeListen": {"score": 1-5, "feedback": "1 sentence"},
+    "toneEmpathy": {"score": 1-5, "feedback": "1 sentence"},
+    "clarity": {"score": 1-5, "feedback": "1 sentence"},
+    "flow": {"score": 1-5, "feedback": "1 sentence"}
+  },
+  "overallFeedback": "2-3 sentence summary of the caseworker performance with key improvement areas"
+}
+
+Score guide: 5=excellent, 4=good, 3=adequate, 2=needs improvement, 1=poor` }],
       }],
-      inferenceConfig: { maxTokens: 1000, temperature: 0.2 },
+      inferenceConfig: { maxTokens: 1500, temperature: 0.2 },
     });
 
     const response = await bedrockClient.send(command);
-    const text = response.output?.message?.content?.[0]?.text || '[]';
+    const text = response.output?.message?.content?.[0]?.text || '{}';
     const clean = text.replace(/```json|```/g, '').trim();
-    res.json({ scores: JSON.parse(clean) });
+    const result = JSON.parse(clean);
+
+    res.json({
+      scores: result.steps || result.scores || [],
+      quality: result.quality || {},
+      overallFeedback: result.overallFeedback || '',
+    });
   } catch (err) {
     console.error('[Evaluate] Error:', err.message);
     res.status(500).json({ error: 'Evaluation failed' });
   }
 });
+
+// ── Historic call metrics storage ──
+const METRICS_FILE = join(__dirname, 'call-metrics.json');
+
+async function loadMetrics() {
+  try { const data = await readFile(METRICS_FILE, 'utf-8'); return JSON.parse(data); }
+  catch { return []; }
+}
+async function saveMetrics(metrics) {
+  await writeFile(METRICS_FILE, JSON.stringify(metrics, null, 2));
+}
+
+app.post('/api/metrics', async (req, res) => {
+  const entry = {
+    id: Date.now().toString(),
+    timestamp: new Date().toISOString(),
+    ...req.body,
+  };
+  const metrics = await loadMetrics();
+  metrics.push(entry);
+  if (metrics.length > 100) metrics.splice(0, metrics.length - 100);
+  await saveMetrics(metrics);
+  res.json({ saved: true, id: entry.id, total: metrics.length });
+});
+
+app.get('/api/metrics', async (req, res) => {
+  const metrics = await loadMetrics();
+  res.json({ metrics });
+});
+
+app.delete('/api/metrics/:id', async (req, res) => {
+  const metrics = await loadMetrics();
+  const filtered = metrics.filter(m => m.id !== req.params.id);
+  await saveMetrics(filtered);
+  res.json({ deleted: req.params.id });
+});
+
+// ── Call recording storage ──
+const RECORDINGS_DIR = join(__dirname, 'recordings');
+import { mkdir as mkdirAsync } from 'fs/promises';
+await mkdirAsync(RECORDINGS_DIR, { recursive: true });
+
+// Save a recording (receives base64 WAV)
+app.post('/api/recordings', async (req, res) => {
+  const { callId, micAudio, aiAudio, scenarioTitle, callerName, duration } = req.body;
+  const id = callId || Date.now().toString();
+  try {
+    // Save mic recording (caseworker voice)
+    if (micAudio) {
+      const micBuf = Buffer.from(micAudio, 'base64');
+      await writeFile(join(RECORDINGS_DIR, `${id}-caseworker.webm`), micBuf);
+    }
+    // Save AI audio (caller voice - PCM chunks as WAV)
+    if (aiAudio) {
+      const aiBuf = Buffer.from(aiAudio, 'base64');
+      const wavBuf = createWavFromPCM(aiBuf, 24000);
+      await writeFile(join(RECORDINGS_DIR, `${id}-caller.wav`), wavBuf);
+    }
+    // Save metadata
+    await writeFile(join(RECORDINGS_DIR, `${id}-meta.json`), JSON.stringify({
+      id, timestamp: new Date().toISOString(),
+      scenarioTitle, callerName, duration,
+      hasmic: !!micAudio, hasAi: !!aiAudio,
+    }, null, 2));
+    res.json({ id, saved: true });
+  } catch (err) {
+    console.error('[Recording] Save error:', err);
+    res.status(500).json({ error: 'Failed to save recording' });
+  }
+});
+
+// Stream a recording for playback
+app.get('/api/recordings/:id/:track', async (req, res) => {
+  const { id, track } = req.params; // track = "caseworker" or "caller"
+  const ext = track === 'caseworker' ? 'webm' : 'wav';
+  const filePath = join(RECORDINGS_DIR, `${id}-${track}.${ext}`);
+  try {
+    const data = await readFile(filePath);
+    res.setHeader('Content-Type', ext === 'webm' ? 'audio/webm' : 'audio/wav');
+    res.setHeader('Content-Length', data.length);
+    res.send(data);
+  } catch {
+    res.status(404).json({ error: 'Recording not found' });
+  }
+});
+
+// List recordings
+app.get('/api/recordings', async (req, res) => {
+  try {
+    const { readdir } = await import('fs/promises');
+    const files = await readdir(RECORDINGS_DIR);
+    const metas = files.filter(f => f.endsWith('-meta.json'));
+    const recordings = [];
+    for (const f of metas) {
+      try {
+        const data = JSON.parse(await readFile(join(RECORDINGS_DIR, f), 'utf-8'));
+        recordings.push(data);
+      } catch {}
+    }
+    res.json({ recordings: recordings.sort((a, b) => b.timestamp?.localeCompare(a.timestamp)) });
+  } catch {
+    res.json({ recordings: [] });
+  }
+});
+
+// Delete a recording
+app.delete('/api/recordings/:id', async (req, res) => {
+  const { id } = req.params;
+  const { unlink } = await import('fs/promises');
+  for (const suffix of ['-caseworker.webm', '-caller.wav', '-meta.json']) {
+    try { await unlink(join(RECORDINGS_DIR, id + suffix)); } catch {}
+  }
+  res.json({ deleted: id });
+});
+
+// Helper: create WAV header for raw PCM data
+function createWavFromPCM(pcmBuffer, sampleRate) {
+  const numChannels = 1;
+  const bitsPerSample = 16;
+  const byteRate = sampleRate * numChannels * bitsPerSample / 8;
+  const blockAlign = numChannels * bitsPerSample / 8;
+  const dataSize = pcmBuffer.length;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + dataSize, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(dataSize, 40);
+  return Buffer.concat([header, pcmBuffer]);
+}
 
 app.get('*', (req, res) => res.sendFile(join(__dirname, 'dist', 'index.html')));
 
@@ -255,7 +417,7 @@ class NovaSonicSession {
       event: {
         sessionStart: {
           inferenceConfiguration: { maxTokens: 1024, topP: 0.9, temperature: 0.7 },
-          turnDetectionConfiguration: { endpointingSensitivity: 'HIGH' },
+          turnDetectionConfiguration: { endpointingSensitivity: 'LOW' },
         },
       },
     });

@@ -11,8 +11,10 @@
 # hlsearch on (H) or off (h):
 ~H
 # Command Line History (newest to oldest):
+:q!
+|2,0,1780777773,,"q!"
 :wq!
-|2,0,1779554576,,"wq!"
+|2,0,1779800734,,"wq!"
 
 # Search String History (newest to oldest):
 
@@ -25,14 +27,254 @@
 # Registers:
 
 # File marks:
-'0  1  0  ~/.git/MERGE_MSG
-|4,48,1,0,1779554576,"~/.git/MERGE_MSG"
+'0  1  0  /opt/cms-voice-trainer/src/APp.jsx
+|4,48,1,0,1780777773,"/opt/cms-voice-trainer/src/APp.jsx"
+'1  3  0  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,49,3,0,1779800734,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+'2  41  40  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,50,41,40,1779800635,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+'3  41  40  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,51,41,40,1779800635,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+'4  23  8  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,52,23,8,1779800609,"~/backup_script/backup2s3cms-voice-trainer.sh"
+'5  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,53,28,0,1779800436,"~/backup_script/backup2s3cms-voice-trainer.sh"
+'6  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,54,28,0,1779800436,"~/backup_script/backup2s3cms-voice-trainer.sh"
+'7  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,55,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
+'8  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,56,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
+'9  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,57,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
 
 # Jumplist (newest first):
--'  1  0  ~/.git/MERGE_MSG
-|4,39,1,0,1779554576,"~/.git/MERGE_MSG"
+-'  1  0  /opt/cms-voice-trainer/src/APp.jsx
+|4,39,1,0,1780777773,"/opt/cms-voice-trainer/src/APp.jsx"
+-'  3  0  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,39,3,0,1779800734,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+-'  3  0  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,39,3,0,1779800734,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+-'  41  40  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,39,41,40,1779800706,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+-'  41  40  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,39,41,40,1779800706,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+-'  41  40  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,39,41,40,1779800635,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+-'  41  40  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,39,41,40,1779800635,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+-'  1  0  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,39,1,0,1779800627,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+-'  1  0  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,39,1,0,1779800627,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+-'  1  0  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,39,1,0,1779800627,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+-'  1  0  ~/backup_script/bkp2s3cms-voice-trainer.sh
+|4,39,1,0,1779800627,"~/backup_script/bkp2s3cms-voice-trainer.sh"
+-'  23  8  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,23,8,1779800609,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  23  8  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,23,8,1779800609,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  23  8  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,23,8,1779800609,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  23  8  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,23,8,1779800609,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  23  8  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,23,8,1779800609,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  23  8  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,23,8,1779800609,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  23  8  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,23,8,1779800609,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  23  8  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,23,8,1779800609,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800550,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800550,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800550,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800550,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800550,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800550,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800550,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800550,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800436,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800436,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800436,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800436,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800436,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800436,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800436,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  28  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,28,0,1779800436,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800407,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  62  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,62,1779800137,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  43  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,43,1779800044,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  43  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,43,1779800044,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  43  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,43,1779800044,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  43  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,43,1779800044,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  43  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,43,1779800044,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  43  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,43,1779800044,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  43  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,43,1779800044,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  24  43  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,24,43,1779800044,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799990,"~/backup_script/backup2s3cms-voice-trainer.sh"
+-'  17  0  ~/backup_script/backup2s3cms-voice-trainer.sh
+|4,39,17,0,1779799901,"~/backup_script/backup2s3cms-voice-trainer.sh"
 
 # History of marks within files (newest to oldest):
+
+> /opt/cms-voice-trainer/src/APp.jsx
+	*	1780777767	0
+	"	1	0
+
+> ~/backup_script/bkp2s3cms-voice-trainer.sh
+	*	1779800730	0
+	"	3	0
+	^	32	45
+	.	32	45
+	+	41	40
+	+	32	45
+
+> ~/backup_script/backup2s3cms-voice-trainer.sh
+	*	1779800607	0
+	"	23	8
+	^	23	9
+	.	23	9
+	+	8	34
+	+	9	30
+	+	10	0
+	+	16	1
+	+	24	62
+	+	23	9
 
 > ~/.git/MERGE_MSG
 	*	1779554572	0
